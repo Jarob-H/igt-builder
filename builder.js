@@ -94,6 +94,7 @@ const without=(o,id)=>norm(o.flatMap(i=>i==id?gaps(units(id)*2):[i]));
 // ---------- a second frame ----------
 // S is the frame being worked on. With two frames S.o holds the other one, S.me says which this is (1 or 2), and S.L how they join:
 // {t: a table in the row of frame 1 that leads to frame 2, side and p: where that row meets frame 2}
+// or, hooked straight together, {t: null, a and ap: the side of frame 1 and the place along it, side and p: the same on frame 2}
 const bareS=({o,L,me,...s})=>s, turnTo=s=>s.o?{...s.o,lids:s.lids,gas:s.gas,o:bareS(s),L:s.L,me:3-s.me}:s, first=s=>s.me==2?turnTo(s):s;
 const every=s=>s.o?[...parts(s),...parts(s.o)]:parts(s);
 const newId=(o,kd)=>{let n=1;while(o.includes(kd+n))n++;return kd+n};
@@ -173,9 +174,10 @@ const hull=(q,shrink=.985)=>{const P=TABLE[kind(q.id)].pts,cx=P.reduce((a,p)=>a+
 // do two convex outlines overlap?
 function cross2(A,B){for(const P of[A,B])for(let i=0;i<P.length;i++){const[a,b]=P[i],[c,d]=P[(i+1)%P.length],nx=d-b,nz=a-c;if(!nx&&!nz)continue;const f=Q=>{let lo=1/0,hi=-1/0;for(const[x,z]of Q){const v=x*nx+z*nz;lo=Math.min(lo,v);hi=Math.max(hi,v)}return[lo,hi]},[l,h]=f(A),[m,n]=f(B);if(h<=m||n<=l)return false}return true}
 const rect=(x0,x1,z0,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
-const hostRow=(a,L)=>a.edge.find(e=>isTable(e.id)&&(e.id==L.t||e.ch?.includes(L.t)));
+const hostRow=(a,L)=>L.t&&a.edge.find(e=>isTable(e.id)&&(e.id==L.t||e.ch?.includes(L.t)));
 // where frame 2 stands, measured from frame 1: its chosen side meets the open end of the row; null while that row is lifted out
-function poseTwo(a,b,L){const e=hostRow(a,L);if(!e)return null;const h=from(rowAt(a,e).end,[0,GAP,0]),j=hookAt(b,L),t=h.t+Math.PI-j.t,q=from({x:0,z:0,t},[j.x,j.z,0]);return{x:h.x-q.x,z:h.z-q.z,t}}
+const HOOKGAP=4;
+function poseTwo(a,b,L){const e=hostRow(a,L);if(!e&&L.t)return null;const h=e?from(rowAt(a,e).end,[0,GAP,0]):from(hookAt(a,{side:L.a,p:L.ap}),[0,HOOKGAP,0]),j=hookAt(b,L),t=h.t+Math.PI-j.t,q=from({x:0,z:0,t},[j.x,j.z,0]);return{x:h.x-q.x,z:h.z-q.z,t}}
 // the other frame's place as seen from this one
 function rel(s){if(!s.o)return null;if(s.me==1)return poseTwo(s,s.o,s.L);const q=poseTwo(s.o,s,s.L);if(!q)return null;const c=Math.cos(q.t),n=Math.sin(q.t);return{x:-q.x*c+q.z*n,z:-q.x*n-q.z*c,t:-q.t}}
 const moved=(q,P)=>P.map(([x,z])=>{const w=from(q,[x,z,0]);return[w.x,w.z]});
@@ -469,11 +471,21 @@ const shelfTop=s=>s.h-reachDown(s);
 function kitFix(s){if(!isKit(s))return s;const m=shelfTop(s),o=[];for(const y of[...s.sh].sort((a,b)=>b-a)){const q=SHELF.filter(v=>v<=y&&v<=m&&!o.includes(v)).pop();if(q)o.push(q)}o.sort((a,b)=>a-b);return''+o==''+s.sh?s:{...s,sh:o}}
 // both frames of a saved build; the second is left out when it no longer fits
 const clean=d=>{if(!d?.o)return cleanOne(d);const A=d.me==2?d.o:d,B=d.me==2?d:d.o,a=cleanOne(bareS(A)),b=cleanOne({...bareS(B),lids:a.lids,gas:a.gas}),L=d.L;
-  try{if(!hostRow(a,L)||!SIDE4.includes(L.side)||!Number.isFinite(L.p))return a;let n=fixL({...a,o:b,L:{t:L.t,side:L.side,p:L.p},me:1});if(new Set(every(n)).size!=every(n).length||!tablesFit(n))return a;
+  try{if(!SIDE4.includes(L.side)||!Number.isFinite(L.p)||(L.t?!hostRow(a,L):!SIDE4.includes(L.a)||!Number.isFinite(L.ap)||a.h!=b.h||!hooks(a.f,L.a)||!hooks(b.f,L.side)))return a;let n=fixL({...a,o:b,L:L.t?{t:L.t,side:L.side,p:L.p}:{t:null,a:L.a,ap:L.ap,side:L.side,p:L.p},me:1});if(new Set(every(n)).size!=every(n).length||!tablesFit(n))return a;
     for(let i=0;i<2;i++){n=ttaFix(n);if(!n)return a;n=turnTo(binFix(n))}return d.me==2?turnTo(n):n}catch{return a}};
 const SIDE4=['left','right','front','back'], joinLim=(f,side)=>side=='left'||side=='right'?0:Math.max(0,(FRAMES[f].w-496)/2);
 // keep the row within the side of frame 2 that it meets
-const fixL=s=>{if(!s.o)return s;const l=joinLim((s.me==1?s.o:s).f,s.L.side);return Math.abs(s.L.p)<=l?s:{...s,L:{...s.L,p:Math.sign(s.L.p)*l}}};
+const fixL=s=>{if(!s.o)return s;const n=first(s),L=s.L,cl=(f,sd,p)=>{const l=joinLim(f,sd);return Math.max(-l,Math.min(l,p))},p=cl(n.o.f,L.side,L.p),ap=L.t?0:cl(n.f,L.a,L.ap);return p==L.p&&(L.t||ap==L.ap)?s:{...s,L:{...L,p,...(L.t?{}:{ap})}}};
+// which sides of a frame take connection hooks or rail joints: the kitchen only its front rail, the Slim none
+const hooks=(f,sd)=>!FRAMES[f].bare&&(!FRAMES[f].kit||sd=='front');
+// hooked frames share one height: the other frame follows, or this one does when the other can't. Returns the build, or why not
+function level2(s){if(!s.o||s.L.t)return s;let n=s;const tell=o=>`Hooked frames share one height, and the ${o.f=='kit4'?'kitchen':FRAMES[o.f].label} can't stand at ${o==s.o?s.h:s.o.h} mm. Join them through a table instead.`;
+  if(n.h!=n.o.h){const short=(q,h)=>q.hang&&h<PARTS[kind(q.hang.id)].minLeg;if(heightOk(n.o.f,n.h)&&!short(n.o,n.h))n={...n,o:{...n.o,h:n.h}};else if(FRAMES[n.f].fix!==n.h&&s.want!==undefined)return tell(n.o);else if(heightOk(n.f,n.o.h)&&!short(n,n.o.h))n={...n,h:n.o.h};else return tell(n.o)}
+  const f=first(n);if(!hooks(f.f,f.L.a)||!hooks(f.o.f,f.L.side)){const m=[f.f,f.o.f].some(q=>FRAMES[q].bare)?null:directAt(f);if(!m)return[f.f,f.o.f].includes('slim')?'Nothing hooks onto the IGT Slim. Join the frames through a table to use it.':'Those two frames can\'t be hooked together here. Join them through a table instead.';n=n.me==2?turnTo(m):m}
+  return tablesOwn(turnTo(n))?n:'A lowered table on the other frame can\'t go that low.'}
+const OPP={left:'right',right:'left',front:'back',back:'front'}, SIDE1=['right','left','front','back'];
+// the first way to hook frame 2 straight onto frame 1; from1 and from2 list the sides to try
+function directAt(n,from1=SIDE1,from2){for(const a of from1)if(hooks(n.f,a))for(const side of from2||[OPP[a],...SIDE4.filter(x=>x!=OPP[a])])if(hooks(n.o.f,side))for(const ap of a=='left'||a=='right'?[0]:[0,...[1,-1].map(d=>d*joinLim(n.f,a))]){const m={...n,L:{t:null,a,ap,side,p:0}};if(tablesFit(m))return m}return null}
 const cleanOne=d=>{try{const s=bareS({...EMPTY,...d});if(s.hang&&kind(s.hang.id)=='rack')s.hang={pu:0,pl:2,...s.hang};const H=s.hang,ok=o=>Array.isArray(o)&&o.every(i=>isGap(i)||(PARTS[kind(i)]&&!isHang(i)&&!isEdge(i)&&!isTta(kind(i))));
   if(!s.edge.every(e=>isEdge(e.id)&&PARTS[kind(e.id)].sides.includes(e.side)&&Number.isFinite(e.p)&&(!e.box||kind(e.box)=='box')&&(!e.ch?.length||(isTable(e.id)&&e.ch.every(isTable)))&&(!e.low||isTable(e.id)))||!FRAMES[s.f])return{...EMPTY};
   {let n={...s,edge:[]};for(const e of s.edge)for(const side of[e.side,...PARTS[kind(e.id)].sides]){const p=freeP(n,kind(e.id),side,e.p,true);if(p!=null){n={...n,edge:[...n.edge,{...e,side,p}]};break}}s.edge=n.edge} // older builds may have parts where a canister goes
@@ -489,13 +501,13 @@ const CODE={li:'1',liG:'2',bambooH:'3',teak:'4',burner:'a',grill:'b',dbl:'c',bbq
 const TCODE={tabL:'A',tabR:'B',tabLL:'C',tabRL:'D',cornL:'E',cornR:'F',angL:'G',angR:'H'}, ecode=k=>TCODE[k]||CODE[k], ekind=c=>KIND[c]||Object.keys(TCODE).find(k=>TCODE[k]==c);
 const KIND=Object.fromEntries(Object.entries(CODE).map(([k,c])=>[c,k])), SIDES={f:'front',b:'back',l:'left',r:'right'};
 // parts are letters, 0 is half a unit of open space, a capital is a mesh tray with a steel tray on top, _ is a rack shelf that was removed
-function encode(s){if(s.o){const a=first(s);return`${encode(bareS(a))}~${encode(a.o)}~${a.edge.indexOf(hostRow(a,a.L)).toString(36)}${a.L.side[0]}${String(Math.round(a.L.p*4)+5000).padStart(4,'0')}`}const rowC=o=>o.map(i=>isGap(i)?'0':s.cov[i]?CODE[kind(i)].toUpperCase():CODE[kind(i)]).join(''),H=s.hang;
+function encode(s){if(s.o){const a=first(s);return`${encode(bareS(a))}~${encode(a.o)}~${a.L.t?a.edge.indexOf(hostRow(a,a.L)).toString(36):'h'+a.L.a[0]+String(Math.round(a.L.ap*4)+5000).padStart(4,'0')}${a.L.side[0]}${String(Math.round(a.L.p*4)+5000).padStart(4,'0')}`}const rowC=o=>o.map(i=>isGap(i)?'0':s.cov[i]?CODE[kind(i)].toUpperCase():CODE[kind(i)]).join(''),H=s.hang;
   return[1,s.f,s.h,(s.lids?1:0)+(s.gas?4:0),rowC(s.order),H?CODE[kind(H.id)]+H.hx+(isRack(H)?`${H.pu}${H.pl}.${H.up?rowC(H.up):'_'}.${H.low?rowC(H.low):'_'}`:''):0,
     s.edge.map(e=>ecode(kind(e.id))+e.side[0]+String(Math.round(e.p*4)+5000).padStart(4,'0')+(e.box?'x':'')+(e.low?'l':'')+(e.ch||[]).map(i=>TCODE[kind(i)]).join('')).join('')||0,...(s.tta.length?['t'+s.tta.map(ttaCode).join('.')]:[]),...(s.bins.length?['g'+s.bins.map(b=>hosts(s).findIndex(h=>h.id==b.t).toString(36)+b.e+String(Math.round(b.p*4)+5000).padStart(4,'0')).join('')]:[]),...(isKit(s)?['k'+s.sh.map(y=>SHELF.indexOf(y)).join('')]:[]),'z'].join('-')}
 // returns a build, or null when the code is damaged
 function decode(c){try{const q=c.split('~'),n={};if(q.length==1){const s=read1(c,n);if(!s)return null;const t=clean(s);return parts(t).length==parts(s).length&&t.f==s.f&&t.h==s.h?t:null}
-  const j=/^([0-9a-z])([fblr])(\d{4})$/.exec(q[2]);if(q.length!=3||!j)return null;const a=read1(q[0],n),b=read1(q[1],n);if(!a||!b)return null;
-  const t=clean({...a,o:b,L:{t:a.edge[parseInt(j[1],36)].id,side:SIDES[j[2]],p:(+j[3]-5000)/4},me:1});return t.o&&every(t).length==parts(a).length+parts(b).length&&t.f==a.f&&t.h==a.h&&t.o.f==b.f&&t.o.h==b.h?t:null}catch{return null}}
+  const j=/^(h[fblr]\d{4}|[0-9a-z])([fblr])(\d{4})$/.exec(q[2]);if(q.length!=3||!j)return null;const a=read1(q[0],n),b=read1(q[1],n);if(!a||!b)return null;
+  const t=clean({...a,o:b,L:{...(j[1][1]?{t:null,a:SIDES[j[1][1]],ap:(+j[1].slice(2)-5000)/4}:{t:a.edge[parseInt(j[1],36)].id}),side:SIDES[j[2]],p:(+j[3]-5000)/4},me:1});return t.o&&every(t).length==parts(a).length+parts(b).length&&t.f==a.f&&t.h==a.h&&t.o.f==b.f&&t.o.h==b.h?t:null}catch{return null}}
 function read1(c,n){{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0-4]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0-4]+|_)\.([a-zA-Z0-4]+|_))?)-(0|(?:[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*)+)(?:-t([\w.]+))?(?:-g((?:[0-9a-z][01]\d{4})+))?(?:-k([0-3]{0,2}))?-z$/.exec(c);if(!m)return null;
   const cov={},id=k=>{if(!k)throw 0;n[k]=(n[k]||0)+1;return k+n[k]};
   const rowD=t=>norm([...t].map(c=>{if(c=='0')return'gap0';const l=c.toLowerCase(),i=id(KIND[l]);if(l!=c)cov[i]=id('tray');return i}));
@@ -539,15 +551,17 @@ function panel(){
   const has=(...k)=>all.some(i=>k.includes(kind(i)));
   $('lids').hidden=!has('box');$('gas').hidden=!has('burner','dbl','li','liG');$('optbox').hidden=!has('box','burner','dbl','li','liG');
   for(const k of['lids','gas'])$(k).setAttribute('aria-pressed',S[k]);
-  $('undo').disabled=!past.length;$('clear').disabled=$('share').disabled=!all.length;
+  $('undo').disabled=!past.length;$('clear').disabled=$('share').disabled=!all.length&&!S.o;
   for(const b of tiles){const n=b.dataset.k=='adjust'?[...S.edge,...(S.o?.edge||[])].filter(e=>e.low).length:all.filter(i=>kind(i)==(b.dataset.k=='grid'?'liG':b.dataset.k)||b.dataset.k=='li'&&kind(i)=='liG').length;b.lastChild.textContent=n||'';b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k))}
   $('framenow').textContent=F.kit||F.solo?F.label:`${F.label}, ${F.sub.toLowerCase()}`;$('legsnow').textContent=`${S.h} mm, ${LEGS[S.h][0].toLowerCase()}`;
 }
 // once a shared build is changed it is yours, so the link leaves the address bar
 const save=()=>{if(!window.claude&&location.search)history.replaceState(null,'',location.pathname);window.claude?.hot?.snapshot?.(()=>S);try{localStorage.setItem('igt-build-v2',JSON.stringify(S))}catch{}};
 // live=true updates the picture during a drag without adding an undo step
-function set(p,live){let n={...S,...p};if(n.o){const f=fixL(n);if(f!=n){p={...p,L:f.L};n=f}}
-  if(!live&&n.o&&!hostRow(first(n),n.L)){panel();sync();say('That table joins the two frames. Remove the second frame first.',4500);return false}
+function set(p,live){let n={...S,...p};
+  if(n.o&&!live){const f=level2(p.h&&!p.f?{...n,want:1}:n);if(typeof f=='string'){panel();sync();say(f,5000);return false}if(f.h!=n.h||f.o!=n.o||f.L!=n.L){p={...p,h:f.h,o:f.o,L:f.L};n={...n,...p}}}
+  if(n.o){const f=fixL(n);if(f!=n){p={...p,L:f.L};n=f}}
+  if(!live&&n.o?.f&&n.L.t&&!hostRow(first(n),n.L)){panel();sync();say('That table joins the two frames. Remove the second frame first.',4500);return false}
   if(!live&&tablesOwn(n)&&!apart(n)){panel();sync();say('The two frames would run into each other there.');return false}
   if(!live&&!tablesFit(n)){panel();sync();say(n.h!=S.h?'A lowered table can\'t go that low. Raise it first.':'The extension tables would run into something there.');return false}
   // clamps slide out of the way of whatever was moved; when they can't, nothing changes
@@ -562,23 +576,29 @@ const why=kd=>PARTS[kd].grid?gridWhy(S):kd=='teak'&&S.f!='slim'?'The teak pieces
 const rowsOut=a=>a.edge.filter(e=>isTable(e.id)), rowH=(a,e)=>a.h-drop(a,e), sideName=sd=>sd=='left'||sd=='right'?`${sd} end`:`${sd} rail`;
 // the first way frame 2 can meet the end of a row: end to end if there is room, else along a rail
 function joinAt(n,t,from4=SIDE4){for(const side of from4)for(const p of[0,...[1,-1].map(d=>d*joinLim(n.o.f,side))]){const m={...n,L:{t,side,p}};if(tablesFit(m))return m}return null}
-function addSecond(){if(FRAMES[S.f].bare)return say('Nothing hooks onto the IGT Slim, so it can only be the second frame.');let a=S,made=false,R=rowsOut(a);
-  const two=(a,e)=>{const h=rowH(a,e),f=a.f=='kit4'?'std4':a.f;return joinAt({...a,me:1,o:{...EMPTY,f,h:heightOk(f,h)?h:a.h,order:norm(gaps(FRAMES[f].slots*2)),lids:a.lids,gas:a.gas},L:null},e.id)};
-  let n=null;for(const e of[...R].sort((x,y)=>(y.id==sel||y.ch?.includes(sel))-(x.id==sel||x.ch?.includes(sel))))if(n=two(a,e))break;
-  if(!n)for(const kd of['cornL','cornR','tabR'])for(const side of['right','left','front','back']){if(n)break;const id=newId(every(a),kd),E=attach(a,{id,box:null},side,0);if(!E)continue;const b={...a,edge:E};if(!tablesFit(b)||(b.tta.length&&!ttaFix(b)))continue;n=two(b,E.find(e=>e.id==id));made=!!n}
+// join through a table: one that is there already, else a corner added for it. Returns [build, was a table added] or null
+function viaTable(n){for(const e of[...rowsOut(n)].sort((x,y)=>(y.id==sel||!!y.ch?.includes(sel))-(x.id==sel||!!x.ch?.includes(sel)))){const m=joinAt(n,e.id);if(m)return[m,false]}
+  const{o,L,me,...a}=n;for(const kd of['cornL','cornR','tabR'])for(const side of SIDE1){const id=newId(every(n),kd),E=attach(a,{id,box:null},side,0);if(!E)continue;const b={...a,edge:E};if(!tablesFit(b)||(b.tta.length&&!ttaFix(b)))continue;const m=joinAt({...b,o,me:1,L:null},id);if(m)return[m,true]}return null}
+function addSecond(){if(FRAMES[S.f].bare)return say('Nothing hooks onto the IGT Slim, so it can only be the second frame.');const a=S,f=a.f=='kit4'?'std4':a.f;
+  const n0={...a,me:1,L:null,o:{...EMPTY,f,h:a.h,order:norm(gaps(FRAMES[f].slots*2)),lids:a.lids,gas:a.gas}},on=rowsOut(a).some(e=>e.id==sel||e.ch?.includes(sel)),d=on?null:directAt(n0),v=d?null:viaTable(n0),n=d||v?.[0];
   if(!n)return say('There is no room to join a second frame here. Free an end or a rail of this one first.',4500);
-  sel=null;if(set(turnTo(n))!==false){flashFrame();say(made?'A corner table joins the two. Now choose the second frame, its legs and its parts.':'Now choose the second frame, its legs and its parts.',6000)}}
+  sel=null;if(set(turnTo(n))!==false){flashFrame();say(v?.[1]?'A corner table joins the two. Now choose the second frame, its legs and its parts.':'Now choose the second frame, its legs and its parts.',6000)}}
 function goTo(i){if(!S.o||S.me==i)return;S=turnTo(S);sel=null;panel();sync();save();flashFrame()}
 let flashFrame=()=>{};
-const joinNext=()=>{const n=first(S),i=SIDE4.indexOf(n.L.side);return joinAt(n,n.L.t,[1,2,3].map(j=>SIDE4[(i+j)%4]))};
-const joinSlide=d=>{const n=first(S),l=joinLim(n.o.f,n.L.side);for(let p=n.L.p+d*50;Math.abs(p)<l+50;p+=d*50){const m={...n,L:{...n.L,p:Math.max(-l,Math.min(l,p))}};if(Math.abs(m.L.p-n.L.p)>1&&tablesFit(m))return m}return null};
-const joinRow=()=>{const n=first(S),R=rowsOut(n),i=R.indexOf(hostRow(n,n.L));for(let j=1;j<R.length;j++){const m=joinAt(n,R[(i+j)%R.length].id,[n.L.side,...SIDE4]);if(m)return m}return null};
+const after=(L,x)=>{const i=L.indexOf(x);return[1,2,3].map(j=>L[(i+j)%4])};
+const joinNext=()=>{const n=first(S),r=after(SIDE4,n.L.side);return n.L.t?joinAt(n,n.L.t,r):directAt(n,[n.L.a],r)};
+const joinSlide=d=>{const n=first(S),L=n.L,go=(key,f,sd,d)=>{const l=joinLim(f,sd);for(let p=L[key]+d*50;Math.abs(p)<l+50;p+=d*50){const m={...n,L:{...L,[key]:Math.max(-l,Math.min(l,p))}};if(Math.abs(m.L[key]-L[key])>1&&tablesFit(m))return m}return null};
+  return!L.t&&go('ap',n.f,L.a,d)||go('p',n.o.f,L.side,L.t?d:-d)};
+const joinRow=()=>{const n=first(S);if(!n.L.t)return directAt(n,after(SIDE1,n.L.a));const R=rowsOut(n),i=R.indexOf(hostRow(n,n.L));for(let j=1;j<R.length;j++){const m=joinAt(n,R[(i+j)%R.length].id,[n.L.side,...SIDE4]);if(m)return m}return null};
 function twoPanel(){const two=!!S.o;$('which').hidden=!two;$('add2').hidden=two;$('join').hidden=!two;if(!two)return;const a=first(S),e=hostRow(a,a.L);
   for(const i of[1,2]){const f=FRAMES[(S.me==i?S:S.o).f];$('w'+i).innerHTML=`Frame ${i}<span>${f.kit||f.solo?f.label:f.label+', '+f.sub.toLowerCase()}</span>`;$('w'+i).setAttribute('aria-pressed',S.me==i)}
-  if(!e)return;const t=PARTS[kind([e.id,...(e.ch||[])].at(-1))].name,d=a.o.h-rowH(a,e),lr=a.L.side=='left'||a.L.side=='right';
-  $('join').innerHTML=`<h3>How they join</h3><ul><li><div>${t}<small>Meets the ${sideName(a.L.side)} of frame 2${d?`, which stands ${Math.abs(d)} mm ${d>0?'higher':'lower'}`:''}</small></div>${btn('j-1','Slide frame 2 one way','←',lr||!joinSlide(-1))}${btn('j1','Slide frame 2 the other way','→',lr||!joinSlide(1))}${btn('jt','Turn frame 2','↻',!joinNext())}</li>${rowsOut(a).length>1&&joinRow()?'<li class="on"><button class="put" data-a="jr">Move frame 2 to another table</button></li>':''}</ul><button id="rm2" class="put" data-a="rm2">Remove the second frame</button>`}
+  if(!e&&a.L.t)return;const L=a.L,end=x=>x=='left'||x=='right',t=e?PARTS[kind([e.id,...(e.ch||[])].at(-1))].name:end(L.a)&&end(L.side)?'Connection hooks':'Rail joints',d=e?a.o.h-rowH(a,e):0;
+  $('join').innerHTML=`<h3>How they join</h3><div class="two"><button data-a="jd" aria-pressed="${!e}">Hooked together</button><button data-a="jv" aria-pressed="${!!e}">Through a table</button></div><ul><li><div>${t}<small>${e?`Meets the ${sideName(L.side)} of frame 2`:`Frame 1's ${sideName(L.a)} to frame 2's ${sideName(L.side)}`}${d?`, which stands ${Math.abs(d)} mm ${d>0?'higher':'lower'}`:''}</small></div>${btn('j-1','Slide frame 2 one way','←',!joinSlide(-1))}${btn('j1','Slide frame 2 the other way','→',!joinSlide(1))}${btn('jt','Turn frame 2','↻',!joinNext())}</li>${(!e||rowsOut(a).length>1)&&joinRow()?`<li class="on"><button class="put" data-a="jr">${e?'Move frame 2 to another table':'Move frame 2 to another side'}</button></li>`:''}</ul><button id="rm2" class="put" data-a="rm2">Remove the second frame</button>`}
 $('add2').onclick=addSecond;$('which').onclick=e=>{const i=+e.target.closest('button')?.dataset.i;if(i)goTo(i)};
 $('join').onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;if(a=='rm2'){sel=null;set({...first(S),o:undefined,L:undefined,me:undefined});return $('add2').focus()}
+  if(a=='jd'||a=='jv'){const n=first(S);if((a=='jd')==!n.L.t)return;let m,made=false;if(a=='jv'){const v=viaTable(n);m=v?.[0];made=v?.[1]}else{const h=heightOk(n.o.f,n.h)?n.h:n.o.h;m=directAt({...n,h,o:{...n.o,h}})}
+    if(!m)return say(a=='jv'?'There is no room for a table to join them.':[n.f,n.o.f].includes('slim')?'Nothing hooks onto the IGT Slim. It can only stand against a table.':'There is no free side where the two can hook together. Free an end or a rail first.',4500);
+    if(set(S.me==2?turnTo(m):m)!==false&&made)say('A corner table joins the two.');return $('join').querySelector(`[data-a="${a}"]`).focus()}
   const m=a=='jt'?joinNext():a=='jr'?joinRow():joinSlide(+a.slice(1));if(!m)return;set(S.me==2?turnTo(m):m);($('join').querySelector(`[data-a="${a}"]:enabled`)||$('join').querySelector('button:enabled')).focus()};
 function addPart(kd){if(!canAdd(S,kd))return say(why(kd));if(PARTS[kd].grid){const n=gridAdd(S);sel='liG1';return set(n)}
   if(PARTS[kd].adj){const e=adjustable(S);sel=e.id;set(lower(S,e,true));return say(`Lowered to ${DOWN[S.h]} mm.`)}const id=newId(every(S),kd);let s=PARTS[kd].bin?binAdd(S,id):TABLE[kd]?tableAdd(S,id):isTta(kd)||PARTS[kd].half_?ttaAdd(S,kd,id):null,fuel=false;const eh=S.edge.find(e=>kind(e.id)=='hanger'&&!e.box);
@@ -1269,12 +1289,18 @@ for(const v in DIR)$(v).onclick=()=>frameView(v);
 new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();if(view)frameView(view);need=true}).observe(stage);
 
 const shape=()=>{const a=first(S);return a.h+JSON.stringify([a.f,a.o?.f,a.o?.h,outline_().P.map(p=>p.map(v=>Math.round(v)))])};let last=shape();
+// the hooks or rail joints between two frames that are joined directly, drawn at the seam
+const link=new T.Group();let linkKey='';function drawLink(){const a=S.o&&!S.L.t?first(S):null,key=a?JSON.stringify([a.L,a.f,a.o.f]):'';if(key==linkKey)return;linkKey=key;link.traverse(m=>m.geometry?.dispose());link.clear();link.removeFromParent();need=true;if(!a)return;
+  topOf(0).add(link);const q=hookAt(a,{side:a.L.a,p:a.L.ap}),G=HOOKGAP,end=x=>x=='left'||x=='right';link.position.set(q.x*k,0,q.z*k);link.rotation.y=q.t;
+  for(const x of[-150,150]){wire(link,[[x,-16,-18],[x,4,-18],[x,4,G+18],[x,-16,G+18]],3.4,bright,5);
+    for(const[r,s,z]of[[!end(a.L.a),1,0],[!end(a.L.side),-1,G]])if(r){add(link,rbox(24,22,2.6,1),alu,x,-13,z+s*.6);add(link,rbox(24,3,30,1),alu,x,1.5,z-s*13)}}}
 sync=()=>{const live=new Set(every(S));if(drag)live.add(drag.id);
   both(()=>{buildFrame(S.f);showShelves();const own=new Set(parts(S));
    for(const id of own){const g=groupOf(id);if(g.parent!==top&&g!==drag?.g){top.add(g);g.userData.row=null}}
    for(const e of S.tta){if(e.fr){poseAll(e);continue}pose(groupOf(e.id),e);if(e.un)pose(groupOf(e.un.id),{r:e.un.r});for(const o of e.on)pose(groupOf(o.id),o)}
    for(const f of gas){f.visible=S.gas;const id=f.parent.userData.id;if(!id)f.position.z=0;else if(own.has(id))f.position.z=(FRAMES[S.f].d-508)/2*k}});
   for(const[id,g]of ids){if(id==drag?.id)continue;const on=live.has(id);if(on&&!g.visible)g.userData.row=null;g.visible=on}
+  drawLink();
   if(!drag&&shape()!=last){const t=last.slice(0,3)!=shape().slice(0,3);last=shape();if(view)frameView(view);else if(t){C.target.y=riseAll()*.5;C.update()}}need=true};
 sync();
 const still=matchMedia('(prefers-reduced-motion:reduce)');
