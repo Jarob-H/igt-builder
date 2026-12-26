@@ -2,7 +2,7 @@
 
 Build a modular camp kitchen table in 3D and share the build as a link.
 
-Unofficial. Not affiliated with Snow Peak. Prices are from Snow Peak's US store on December 25, 2026.
+Unofficial. Not affiliated with Snow Peak.
 
 - `index.html` is the page, `style.css` the look, and `builder.js` the parts, fit rules and 3D view.
 - `vendor/` holds three.js (MIT) and the Hanken Grotesk font (OFL), each with its license.

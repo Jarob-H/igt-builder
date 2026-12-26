@@ -6,58 +6,56 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 // ---------- catalog: sizes in mm, u = IGT units ----------
 const UNIT=250, URL_='https://www.snowpeak.com/products/', link=u=>u.startsWith('http')?u:URL_+u;
 const PARTS={
-  burner:{name:'Flat Burner',u:1,price:129.95,url:'flat-burner'},
-  grill:{name:'Grill Burner',u:1,price:296.95,url:'grill-burner'},
-  dbl:{name:'Double Burner Stove',u:2,price:509.95,url:'double-burner-stove-gs-220',tall:2},
-  bbq:{name:'Double Unit BBQ Box',u:2,price:356.95,url:'large-bbq-box-ck-160'},
-  bamboo:{name:'Bamboo Short Insert',u:1,price:54.95,url:'igt-bamboo-s-insert'},
-  bambooW:{name:'Bamboo Wide Insert',u:2,price:75.95,url:'igt-bamboo-w-insert-ck-126tr'},
-  tray:{name:'Stainless Tray 1 Unit',u:1,price:49.95,url:'stainless-tray-1-unit'},
-  trayH:{name:'Stainless Tray Half Unit',u:.5,price:26.95,url:'igt-1-3'},
-  board:{name:'Chopping Board Set L',u:1,price:64.95,url:'chopping-board-set-l-cs-208'},
-  box:{name:'Stainless Box Half Unit',u:.5,price:64.95,url:'igt-stainless-box-half-unit'},
-  deep:{name:'Deep Mesh Tray 1 Unit',u:1,price:59.95,url:'deep-mesh-tray-1-unit'},
-  shallow:{name:'Shallow Mesh Tray 1 Unit',u:1,price:49.95,url:'shallow-mesh-tray-1-unit'},
-  rack:{name:'Hanging Rack 2 Frame',u:2,price:167.95,url:'copy-of-igt-hanging-rack-frame-set-1',hang:1,minLeg:660,half:269,view:[-2.1,5]},
-  shelf:{name:'Shallow Hanging Shelf',u:2,price:124.95,url:'shallow-igt-hanging-shelf',hang:1,minLeg:300,half:255,view:[-1.15,4]},
-  extL:{name:'Sliding Extension Long',u:0,price:64.95,url:'igt-slide-extension-long-ck-154tr',edge:546,sides:['front','back'],minSlots:3,view:[-.1,2.7,1.1]},
-  extS:{name:'Sliding Extension Short',u:0,price:54.95,url:'iron-grill-bamboo-sliding-regular-ck-153tr',edge:422,sides:['front','back'],minSlots:3,view:[-.1,2.3,1.1]},
-  hanger:{name:'Stainless Box Hanger',u:0,price:54.95,url:'igt-joint-hanger-set-ck-143',edge:340,sides:['left','right','front','back'],minSlots:2,view:[-.1,2,.8]},
-  paper:{name:'Paper Towel Holder',u:0,price:41.95,url:'https://korogi.co/products/paper-towel-holder-for-igt',edge:320,sides:['left','right','front','back'],minSlots:2,view:[-.6,2,.7]},
-  tabL:{name:'Bamboo Table Long',u:0,price:215.95,url:'igt-bamboo-table-long-ck-117tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,6,5.4]},
-  tabR:{name:'Bamboo Table Regular',u:0,price:194.95,url:'igt-bamboo-table-regular-ck-116tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5,4.2]},
-  tabLL:{name:'Bamboo Table Long Light',u:0,price:259.95,url:'bamboo-igt-table-long-light',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,6,5.4]},
-  tabRL:{name:'Bamboo Table Regular Light',u:0,price:219.95,url:'bamboo-igt-table-regular-light',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5,4.2]},
-  cornL:{name:'Bamboo Left Corner',u:0,price:159.95,url:'igt-bamboo-l-corner-ck-118tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,3.4,2.4]},
-  cornR:{name:'Bamboo Right Corner',u:0,price:159.95,url:'igt-bamboo-r-corner-ck-119tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,3.4,2.4]},
-  angL:{name:'Bamboo Left Angle',u:0,price:132.26,url:'bamboo-left-igt-open-table',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5.6,4]},
-  angR:{name:'Bamboo Right Angle',u:0,price:132.26,url:'bamboo-right-igt-open-table',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5.6,4]},
-  adjust:{name:'IGT Height Adjuster',u:0,price:49.95,url:'igt-height-adjuster-ck-151',adj:1,view:[-1.4,2,0]},
-  bin:{name:'Garbage Frame',u:0,price:16.95,url:'garbage-frame',bin:1,view:[0,2,.7]},
+  burner:{name:'Flat Burner',u:1,url:'flat-burner'},
+  grill:{name:'Grill Burner',u:1,url:'grill-burner'},
+  dbl:{name:'Double Burner Stove',u:2,url:'double-burner-stove-gs-220',tall:2},
+  bbq:{name:'Double Unit BBQ Box',u:2,url:'large-bbq-box-ck-160'},
+  bamboo:{name:'Bamboo Short Insert',u:1,url:'igt-bamboo-s-insert'},
+  bambooW:{name:'Bamboo Wide Insert',u:2,url:'igt-bamboo-w-insert-ck-126tr'},
+  tray:{name:'Stainless Tray 1 Unit',u:1,url:'stainless-tray-1-unit'},
+  trayH:{name:'Stainless Tray Half Unit',u:.5,url:'igt-1-3'},
+  board:{name:'Chopping Board Set L',u:1,url:'chopping-board-set-l-cs-208'},
+  box:{name:'Stainless Box Half Unit',u:.5,url:'igt-stainless-box-half-unit'},
+  deep:{name:'Deep Mesh Tray 1 Unit',u:1,url:'deep-mesh-tray-1-unit'},
+  shallow:{name:'Shallow Mesh Tray 1 Unit',u:1,url:'shallow-mesh-tray-1-unit'},
+  rack:{name:'Hanging Rack 2 Frame',u:2,url:'copy-of-igt-hanging-rack-frame-set-1',hang:1,minLeg:660,half:269,view:[-2.1,5]},
+  shelf:{name:'Shallow Hanging Shelf',u:2,url:'shallow-igt-hanging-shelf',hang:1,minLeg:300,half:255,view:[-1.15,4]},
+  extL:{name:'Sliding Extension Long',u:0,url:'igt-slide-extension-long-ck-154tr',edge:546,sides:['front','back'],minSlots:3,view:[-.1,2.7,1.1]},
+  extS:{name:'Sliding Extension Short',u:0,url:'iron-grill-bamboo-sliding-regular-ck-153tr',edge:422,sides:['front','back'],minSlots:3,view:[-.1,2.3,1.1]},
+  hanger:{name:'Stainless Box Hanger',u:0,url:'igt-joint-hanger-set-ck-143',edge:340,sides:['left','right','front','back'],minSlots:2,view:[-.1,2,.8]},
+  paper:{name:'Paper Towel Holder',u:0,url:'https://korogi.co/products/paper-towel-holder-for-igt',edge:320,sides:['left','right','front','back'],minSlots:2,view:[-.6,2,.7]},
+  tabL:{name:'Bamboo Table Long',u:0,url:'igt-bamboo-table-long-ck-117tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,6,5.4]},
+  tabR:{name:'Bamboo Table Regular',u:0,url:'igt-bamboo-table-regular-ck-116tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5,4.2]},
+  tabLL:{name:'Bamboo Table Long Light',u:0,url:'bamboo-igt-table-long-light',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,6,5.4]},
+  tabRL:{name:'Bamboo Table Regular Light',u:0,url:'bamboo-igt-table-regular-light',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5,4.2]},
+  cornL:{name:'Bamboo Left Corner',u:0,url:'igt-bamboo-l-corner-ck-118tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,3.4,2.4]},
+  cornR:{name:'Bamboo Right Corner',u:0,url:'igt-bamboo-r-corner-ck-119tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,3.4,2.4]},
+  angL:{name:'Bamboo Left Angle',u:0,url:'bamboo-left-igt-open-table',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5.6,4]},
+  angR:{name:'Bamboo Right Angle',u:0,url:'bamboo-right-igt-open-table',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5.6,4]},
+  adjust:{name:'IGT Height Adjuster',u:0,url:'igt-height-adjuster-ck-151',adj:1,view:[-1.4,2,0]},
+  bin:{name:'Garbage Frame',u:0,url:'garbage-frame',bin:1,view:[0,2,.7]},
   // Table Top Architect: stands sit on clamps, the rest clips to a stand's shaft (half trays also fit the frame and the rack)
-  uframe:{name:'TTA Unit Frame',u:0,price:44.95,url:'tta-unit-frame',stand:1,at:[-162.5,162.5],view:[1.5,3.4,-.2]},
-  lantern:{name:'TTA Lantern Hanger',u:0,price:49.95,url:'copy-of-tta-lantern-hanger',stand:1,at:[0],view:[3.4,4.8,-.2]},
-  screen:{name:'TTA Windscreen',u:0,price:45.46,url:'tta-windscreen',stand:1,at:[-290,290],view:[.8,3.7,-.2]},
-  side:{name:'TTA Side Tray',u:0,price:44.95,url:'tta-side-tray',stand:1,at:[0],view:[0,1.9,-.6]},
-  shallowH:{name:'Shallow Mesh Tray Half Unit',u:.5,price:39.95,url:'shallow-mesh-tray-half-unit',half_:48},
-  deepH:{name:'Deep Mesh Tray Half Unit',u:.5,price:54.95,url:'deep-mesh-tray-half-unit',half_:139},
-  cyl:{name:'TTA Cylinder Stand',u:0,price:31.46,url:'tta-cylinder-stand',clip:1,view:[.55,.95,0]},
-  cup:{name:'TTA Sierra Cup Holder',u:0,price:44.95,url:'tta-sierra-cup-holder',clip:1,view:[0,1.25,-.8]}
+  uframe:{name:'TTA Unit Frame',u:0,url:'tta-unit-frame',stand:1,at:[-162.5,162.5],view:[1.5,3.4,-.2]},
+  lantern:{name:'TTA Lantern Hanger',u:0,url:'copy-of-tta-lantern-hanger',stand:1,at:[0],view:[3.4,4.8,-.2]},
+  screen:{name:'TTA Windscreen',u:0,url:'tta-windscreen',stand:1,at:[-290,290],view:[.8,3.7,-.2]},
+  side:{name:'TTA Side Tray',u:0,url:'tta-side-tray',stand:1,at:[0],view:[0,1.9,-.6]},
+  shallowH:{name:'Shallow Mesh Tray Half Unit',u:.5,url:'shallow-mesh-tray-half-unit',half_:48},
+  deepH:{name:'Deep Mesh Tray Half Unit',u:.5,url:'deep-mesh-tray-half-unit',half_:139},
+  cyl:{name:'TTA Cylinder Stand',u:0,url:'tta-cylinder-stand',clip:1,view:[.55,.95,0]},
+  cup:{name:'TTA Sierra Cup Holder',u:0,url:'tta-sierra-cup-holder',clip:1,view:[0,1.25,-.8]}
 };
 const LEGIN=27.5; // a leg's centre from the end of the opening
 const FRAMES={
   std4:{label:'4 unit',sub:'Standard',slots:4,w:1092,d:508,h:25},
-  col4:{label:'4 unit',sub:'Collapsible',slots:4,w:1095,d:495,h:28,name:'Collapsible IGT 4 Unit Frame',price:224.95,url:'collapsible-igt-4-unit-frame'},
-  col3:{label:'3 unit',sub:'Collapsible',slots:3,w:846,d:495,h:28,name:'Collapsible IGT 3 Unit Frame',price:209.95,url:'collapsible-igt-3-unit-frame'},
-  col2:{label:'2 unit',sub:'Collapsible',slots:2,w:597,d:495,h:28,name:'Collapsible IGT 2 Unit Frame',price:189.95,url:'collapsible-igt-2-unit-frame'}
+  col4:{label:'4 unit',sub:'Collapsible',slots:4,w:1095,d:495,h:28,name:'Collapsible IGT 4 Unit Frame',url:'collapsible-igt-4-unit-frame'},
+  col3:{label:'3 unit',sub:'Collapsible',slots:3,w:846,d:495,h:28,name:'Collapsible IGT 3 Unit Frame',url:'collapsible-igt-3-unit-frame'},
+  col2:{label:'2 unit',sub:'Collapsible',slots:2,w:597,d:495,h:28,name:'Collapsible IGT 2 Unit Frame',url:'collapsible-igt-2-unit-frame'}
 };
 // the Stainless Kitchen Table carries a standard four-unit frame between its two steel ends, so it brings no legs of its own.
 // Its frame and shelves click in at set heights; ex is how far its ends stand out past the frame.
-FRAMES.kit4={label:'Stainless Kitchen',sub:'Holds a 4 unit frame',slots:4,w:1092,d:508,h:25,kit:1,ex:54,name:'Stainless Kitchen Table',price:377.95,url:'stainless-kitchen-table'};
+FRAMES.kit4={label:'Stainless Kitchen',sub:'Holds a 4 unit frame',slots:4,w:1092,d:508,h:25,kit:1,ex:54,name:'Stainless Kitchen Table',url:'stainless-kitchen-table'};
 const isKit=s=>!!FRAMES[s.f].kit, endX=f=>FRAMES[f].w/2+(FRAMES[f].ex||0), SHELF=[120,250,400,660];
-const LEGS={300:['Ground',49.95,'igt-300-leg-set-ck-109'],400:['Low',49.95,'igt-400-leg-set-ck-112'],660:['Sitting',54.95,'igt-660-leg-set-ck-113'],830:['Standing',59.95,'igt-830-leg-set-ck-114']};
-// standard four-unit frame plus four legs, sold as a set
-const SETS={300:[255.95,'igt-4-unit-ground-set'],400:[264.95,'igt-4-unit-low-set'],660:[273.95,'igt-26-long-set'],830:[282.95,'igt-32-long-set-ck-148s']};
+const LEGS={300:['Ground','igt-300-leg-set-ck-109'],400:['Low','igt-400-leg-set-ck-112'],660:['Sitting','igt-660-leg-set-ck-113'],830:['Standing','igt-830-leg-set-ck-114']};
 
 // ---------- build logic: a build is an ordered row of parts and half-unit gaps ----------
 const kind=id=>id.replace(/\d+$/,''), isGap=id=>kind(id)=='gap', units=id=>isGap(id)?.5:PARTS[kind(id)].u;
@@ -138,7 +136,7 @@ const slant=q=>{const c=Math.cos(A8),s=Math.sin(A8);return[[-q*264,0],[q*264,0],
 const longT=d=>({pts:[[-248,0],[248,0],[248,d],[-248,d]],out:[0,d,0]});
 const TABLE={tabL:longT(1096),tabR:longT(846),tabLL:longT(1096),tabRL:longT(846),cornL:{pts:quarter(1),out:[248,248,Math.PI/2],curved:1},cornR:{pts:quarter(-1),out:[-248,248,-Math.PI/2],curved:1},
   angL:{pts:slant(1),out:[-(Math.sin(A8)*773),Math.cos(A8)*773,-Math.PI/4]},angR:{pts:slant(-1),out:[Math.sin(A8)*773,Math.cos(A8)*773,Math.PI/4]}};
-const ADJUST={name:'IGT Height Adjuster',price:49.95,url:'igt-height-adjuster-ck-151'}, DOWN={830:660,660:400,400:300};
+const ADJUST={name:'IGT Height Adjuster',url:'igt-height-adjuster-ck-151'}, DOWN={830:660,660:400,400:300};
 const isTable=id=>!!TABLE[kind(id)], drop=(s,e)=>e.low?s.h-DOWN[s.h]:0;
 // on the kitchen, a table at either end hooks onto a bar across the steel legs, which has no 300 mm setting
 const onBar=(s,e)=>isKit(s)&&(e.side=='left'||e.side=='right'), canLow=(s,e)=>!!DOWN[s.h]&&!(onBar(s,e)&&DOWN[s.h]<400);
@@ -301,7 +299,7 @@ function ttaHtml(e){const p=PARTS[kind(e.id)],b=(id,a,l,t,off)=>btn(a,l,t,off),r
   return`<li class="${e.id==sel?'sel':''}" data-id="${e.id}"><div>${p.name}<small>${n} clamp${n>1?'s':''}, ${e.side} rail</small></div>${kind(e.id)=='lantern'||kind(e.id)=='side'?turn:''}${btn('l','Slide left','←',!slide(e,-1))}${btn('r','Slide right','→',!slide(e,1))}${btn('x',`Remove ${p.name}`,'×')}</li>`
    +[3,2,1,0].filter(i=>e.g[i]).map(i=>row(e.g[i],LV[i],ud(e.g[i]))).join('')
    +e.on.map(o=>row(o.id,LV[o.g]+(n>1?`, ${(o.s==0)==(e.side=='front')?'left':'right'} shaft`:''),(kind(o.id)=='cup'?turn:'')+ud(o.id))).join('')
-   +(e.un?row(e.un.id,'Under the same clamp',turn):canUnder(e)?put('under',`Add a side tray underneath, ${usd(PARTS.side.price)}`):'')
+   +(e.un?row(e.un.id,'Under the same clamp',turn):canUnder(e)?put('under',`Add a side tray underneath`):'')
    +(kind(e.id)=='side'&&!e.un?put('flip',e.up?'Hang it below the table':'Put it on top'):'')
    +(cross(e)?put('cross',`Move to the ${other(e.side)}`):'')}
 function ttaClick(ev){const li=ev.target.closest('li[data-id]');if(!li)return;const id=li.dataset.id,a=ev.target.closest('button')?.dataset.a,e=S.tta.find(q=>ttaIds(q).includes(id));if(!e)return;
@@ -349,7 +347,7 @@ function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0]+)-(0|([a-z])(\
   const s={f:m[1],h:+m[2],order,hang,cov,edge,tta:m[13]?m[13].split('.').map(t=>ttaParse(t,id)):[],lids:!!(m[3]&1),gas:!!(m[3]&4),bins:[],...(m[15]!=null?{sh:[...m[15]].map(i=>SHELF[i])}:{})};if(m[14]){const H=hosts(s);s.bins=m[14].match(/.{6}/g).map(b=>({id:id('bin'),t:H[parseInt(b[0],36)].id,e:+b[1],p:(+b.slice(2)-5000)/4}))}const t=clean(s);return parts(t).length==parts(s).length&&t.f==s.f&&t.h==s.h?t:null}catch{return null}}
 
 let S={...EMPTY}, sel=null, past=[], sync=()=>{}, flash=0;
-const $=i=>document.getElementById(i), usd=n=>'$'+n.toFixed(2), un=u=>u==.5?'Half unit':u+(u==1?' unit':' units');
+const $=i=>document.getElementById(i), un=u=>u==.5?'Half unit':u+(u==1?' unit':' units');
 const open_=()=>FRAMES[S.f].slots-used(S.order);
 const say=(t,ms=3200)=>{clearTimeout(flash);const h=$('hint');h.innerHTML='';const b=document.createElement(t?'b':'span');b.textContent=t||(parts(S).length?'Drag a part to move it or pull it off, or the background to turn.':'Drag a part from the menu onto the frame, or tap one to add it.');h.append(b);if(t)flash=setTimeout(()=>say(),ms)};
 const others=id=>({...S,edge:S.edge.filter(e=>e.id!=id)});
@@ -360,7 +358,7 @@ function rowHtml(r){const o=row(S,r);let h='',run=0;const end=()=>{if(run)h+=`<l
   o.forEach((id,i)=>{if(isGap(id)){run++;return}end();const p=PARTS[kind(id)],t=S.cov[id];
     h+=`<li class="${id==sel?'sel':''}" data-id="${id}"><div>${p.name}<small>${un(p.u)}</small></div>${btn(-1,`Move ${p.name} left`,'←',!i)}${btn(1,`Move ${p.name} right`,'→',i==o.length-1)}${btn('x',`Remove ${p.name}`,'×')}</li>`;
     if(t)h+=`<li class="on ${t==sel?'sel':''}" data-id="${t}"><div>Stainless Tray<small>Resting on top</small></div>${btn('x','Remove the tray on top','×')}</li>`;
-    else if(isMesh(id))h+=`<li class="on" data-id="${id}"><button class="put" data-a="cover">Put a steel tray on top, ${usd(PARTS.tray.price)}</button></li>`});end();return h}
+    else if(isMesh(id))h+=`<li class="on" data-id="${id}"><button class="put" data-a="cover">Put a steel tray on top</button></li>`});end();return h}
 function panel(){
   const o=S.order, left=open_(), F=FRAMES[S.f], H=S.hang, all=parts(S);
   $('fill').textContent=left==F.slots?(all.length?`0 of ${F.slots} units`:'Empty'):left?`${F.slots-left} of ${F.slots} units`:'Full';
@@ -373,8 +371,8 @@ function panel(){
   $('edgebox').hidden=!S.edge.length;
   $('edge').innerHTML=S.edge.map(e=>{const T=isTable(e.id),at=DOWN[S.h];const p=PARTS[kind(e.id)],lr=e.side=='left'||e.side=='right',lim=(sideLen(S.f,e.side)-p.edge)/2,nx=nextSide(e.id);
     return`<li class="${e.id==sel?'sel':''}" data-id="${e.id}"><div>${p.name}<small>${T?(e.low?`${at} mm, lowered`:`${S.h} mm`)+', ':''}${T?'':'On '}${T?'':'the '}${e.side}${T?(lr?' end':' rail'):''}</small></div>${btn(-1,`Move ${p.name} left`,'←',lr||nudge(e.id,-1)==null)}${btn(1,`Move ${p.name} right`,'→',lr||nudge(e.id,1)==null)}${btn('x',`Remove ${p.name}`,'×')}</li>`
-     +binRows(e.id)+(T?(e.ch||[]).map(i=>`<li class="on ${i==sel?'sel':''}" data-id="${i}"><div>${PARTS[kind(i)].name}<small>Hooked onto the one before</small></div>${btn('x',`Remove the ${PARTS[kind(i)].name}`,'×')}</li>`+binRows(i)).join('')+(e.low||canLow(S,e)?`<li class="on" data-id="${e.id}"><button class="put" data-a="low">${e.low?`Raise it back to ${S.h} mm`:`Lower it to ${at} mm${onBar(S,e)?'':', '+usd(ADJUST.price)}`}</button></li>`:''):'')
-     +(e.box?`<li class="on ${e.box==sel?'sel':''}" data-id="${e.box}"><div>Stainless Box Half Unit<small>In the hanger</small></div>${btn('x','Remove the box from the hanger','×')}</li>`:kind(e.id)=='hanger'?`<li class="on" data-id="${e.id}"><button class="put" data-a="box">Add a half box, ${usd(PARTS.box.price)}</button></li>`:'')
+     +binRows(e.id)+(T?(e.ch||[]).map(i=>`<li class="on ${i==sel?'sel':''}" data-id="${i}"><div>${PARTS[kind(i)].name}<small>Hooked onto the one before</small></div>${btn('x',`Remove the ${PARTS[kind(i)].name}`,'×')}</li>`+binRows(i)).join('')+(e.low||canLow(S,e)?`<li class="on" data-id="${e.id}"><button class="put" data-a="low">${e.low?`Raise it back to ${S.h} mm`:`Lower it to ${at} mm`}</button></li>`:''):'')
+     +(e.box?`<li class="on ${e.box==sel?'sel':''}" data-id="${e.box}"><div>Stainless Box Half Unit<small>In the hanger</small></div>${btn('x','Remove the box from the hanger','×')}</li>`:kind(e.id)=='hanger'?`<li class="on" data-id="${e.id}"><button class="put" data-a="box">Add a half box</button></li>`:'')
      +(nx?`<li class="on" data-id="${e.id}"><button class="put" data-a="side">Move to the ${nx.side}</button></li>`:'')}).join('');
   $('ttabox').hidden=!S.tta.length;$('tta').innerHTML=S.tta.map(ttaHtml).join('');$('warn3').hidden=!nearStove(S);
   $('warn').hidden=!clash(S);$('warn2').hidden=!tight(S);
@@ -414,7 +412,7 @@ function remove(id){sel=null;const t=S.cov[id],r=rowOf(S,id);
   set(prune(take(S,id)))}
 
 const CATS={stoves:['burner','grill','dbl','bbq'],surfaces:['bamboo','bambooW','tray','trayH','board'],extensions:['tabL','tabR','cornL','cornR','angL','angR','tabLL','tabRL','extL','extS','adjust'],accessories:['box','deep','shallow','rack','shelf','hanger','paper','bin'],tta:['uframe','lantern','screen','side','shallowH','deepH','cyl','cup']};
-for(const c in CATS)$('c-'+c).querySelector('.tiles').innerHTML=CATS[c].map(k=>{const p=PARTS[k];return`<button id="t-${k}" data-k="${k}"><i></i><span>${p.name}</span><small>${p.stand?p.at.length+(p.at.length>1?' clamps':' clamp'):p.clip?'On a shaft':p.adj?'Lowers a table':p.bin?'On an extension':TABLE[k]?'Plus 2 legs':p.edge?'On the edge':p.hang?'Under frame':un(p.u)}, ${p.price==null?'no US price':usd(p.price)}</small><b></b></button>`}).join('');
+for(const c in CATS)$('c-'+c).querySelector('.tiles').innerHTML=CATS[c].map(k=>{const p=PARTS[k];return`<button id="t-${k}" data-k="${k}"><i></i><span>${p.name}</span><small>${p.stand?p.at.length+(p.at.length>1?' clamps':' clamp'):p.clip?'On a shaft':p.adj?'Lowers a table':p.bin?'On an extension':TABLE[k]?'Plus 2 legs':p.edge?'On the edge':p.hang?'Under frame':un(p.u)}</small><b></b></button>`}).join('');
 const tiles=[...document.querySelectorAll('.tiles button')];
 $('frames').onclick=e=>{const f=e.target.closest('button')?.dataset.f;if(!f||f==S.f)return;const n=inFrame(S,f);if(!n)return;const hang=S.hang&&{...S.hang,hx:Math.min(S.hang.hx,Math.max(0,maxHx(f)))};set({f,h:FRAMES[f].kit?Math.max(400,S.h):S.h,order:n.order,hang,edge:n.edge});$('f-'+f).focus()};
 $('sh').onclick=e=>{const y=+e.target.closest('button')?.dataset.y;if(!y)return;let o=S.sh.filter(v=>v!=y);if(o.length==S.sh.length){if(o.length>1){const far=o.reduce((m,v)=>Math.abs(v-y)<Math.abs(m-y)?v:m);o=o.filter(v=>v!=far)}o.push(y)}set({sh:o.sort((a,b)=>a-b)});$('sh').querySelector(`[data-y="${y}"]`).focus()};
