@@ -10,8 +10,14 @@ const PARTS={
   grill:{name:'Grill Burner',u:1,url:'grill-burner'},
   dbl:{name:'Double Burner Stove',u:2,url:'double-burner-stove-gs-220',tall:2},
   bbq:{name:'Double Unit BBQ Box',u:2,url:'large-bbq-box-ck-160'},
+  // the LI stove hangs in its joint kit; liG is the same stove with the griddle over it, which widens the pair to two units
+  li:{name:'GigaPower LI Stove',u:1.5,url:'gigapower-li-stove',tall:.8,view:[-.9,3.4]},
+  liG:{name:'GigaPower LI Stove',u:2,url:'gigapower-li-stove',tall:.9,twin:1},
+  grid:{name:'Okonomiyaki Griddle',u:0,url:'stainless-steel-okonomiyaki-griddle',grid:1,view:[.3,2.9]},
   bamboo:{name:'Bamboo Short Insert',u:1,url:'igt-bamboo-s-insert'},
   bambooW:{name:'Bamboo Wide Insert',u:2,url:'igt-bamboo-w-insert-ck-126tr'},
+  bambooH:{name:'Bamboo Half Insert',u:.5,url:'entry-igt-table'},
+  teak:{name:'Teak Insert (IGT Slim)',u:.5,url:'igt-slim'},
   tray:{name:'Stainless Tray 1 Unit',u:1,url:'stainless-tray-1-unit'},
   trayH:{name:'Stainless Tray Half Unit',u:.5,url:'igt-1-3'},
   board:{name:'Chopping Board Set L',u:1,url:'chopping-board-set-l-cs-208'},
@@ -54,6 +60,11 @@ const FRAMES={
 // the Stainless Kitchen Table carries a standard four-unit frame between its two steel ends, so it brings no legs of its own.
 // Its frame and shelves click in at set heights; ex is how far its ends stand out past the frame.
 FRAMES.kit4={label:'Stainless Kitchen',sub:'Holds a 4 unit frame',slots:4,w:1092,d:508,h:25,kit:1,ex:54,name:'Stainless Kitchen Table',url:'stainless-kitchen-table'};
+// two low tables with folding legs built in, so their height is fixed. set: the wood pieces they are sold with, left to right.
+// The Entry's rails are too deep for TTA clamps; the Slim's thin rods take nothing at the sides or below.
+FRAMES.entry={label:'Entry IGT',sub:'3 unit, 400 mm',slots:3,w:833,d:440,h:40,fix:400,solo:1,set:['bambooH','bamboo','bambooH','bamboo'],fill:['bamboo','bambooH'],name:'Renewed Entry IGT',url:'entry-igt-table'};
+FRAMES.slim={label:'IGT Slim',sub:'3 unit, 400 mm',slots:3,w:940,d:403,h:28,wide:1.112,fix:400,solo:1,bare:1,set:Array(6).fill('teak'),fill:['teak'],name:'IGT Slim',url:'igt-slim'};
+const heightOk=(f,h)=>FRAMES[f].fix?h==FRAMES[f].fix:FRAMES[f].kit?h>=400:true, heightFor=(f,h)=>FRAMES[f].fix||(FRAMES[f].kit?Math.max(400,h):h);
 const isKit=s=>!!FRAMES[s.f].kit, endX=f=>FRAMES[f].w/2+(FRAMES[f].ex||0), SHELF=[120,250,400,660];
 const LEGS={300:['Ground','igt-300-leg-set-ck-109'],400:['Low','igt-400-leg-set-ck-112'],660:['Sitting','igt-660-leg-set-ck-113'],830:['Standing','igt-830-leg-set-ck-114']};
 
@@ -75,7 +86,7 @@ function insertAt(base,id,x){
   return norm(best)}
 const without=(o,id)=>norm(o.flatMap(i=>i==id?gaps(units(id)*2):[i]));
 const newId=(o,kd)=>{let n=1;while(o.includes(kd+n))n++;return kd+n};
-const MESH=['deep','shallow'], RACKABLE=['deep','shallow','tray','trayH','bamboo','bambooW','box','shallowH','deepH'];
+const MESH=['deep','shallow'], RACKABLE=['deep','shallow','tray','trayH','bamboo','bambooW','bambooH','box','shallowH','deepH'];
 const isMesh=id=>MESH.includes(kind(id)), isHang=id=>!!PARTS[kind(id)]?.hang, isEdge=id=>!!PARTS[kind(id)]?.edge;
 // S.order is the row in the frame. S.hang is what hangs below it: {id, hx (half units from the left), up, low}.
 // S.cov maps a mesh tray to the steel tray resting on top of it.
@@ -90,13 +101,15 @@ const prune=s=>({...s,cov:Object.fromEntries(Object.entries(s.cov).filter(([m])=
 // lift a part out of the build; a tray resting on a mesh tray stays with it
 const take=(s,id)=>{if(s.bins.some(b=>b.id==id))return{...s,bins:s.bins.filter(b=>b.id!=id)};if(s.tta.some(e=>ttaIds(e).includes(id)))return ttaTake(s,id);{const e=s.edge.find(e=>e.ch?.includes(id));if(e)return{...s,edge:s.edge.map(q=>q==e?{...e,ch:e.ch.slice(0,e.ch.indexOf(id))}:q)}} // what hooks on after it comes along
   const r=rowOf(s,id);if(r)return withRow(s,r,without(row(s,r),id));if(s.hang?.id==id)return{...s,hang:null};if(s.edge.some(e=>e.id==id||e.box==id))return{...s,edge:s.edge.filter(e=>e.id!=id).map(e=>e.box==id?{...e,box:null}:e)};return{...s,cov:Object.fromEntries(Object.entries(s.cov).filter(([,t])=>t!=id))}};
-const isTta=kd=>!!(PARTS[kd].stand||PARTS[kd].clip||PARTS[kd].adj||PARTS[kd].bin);
+const isTta=kd=>!!(PARTS[kd].grid||PARTS[kd].stand||PARTS[kd].clip||PARTS[kd].adj||PARTS[kd].bin);
 const accepts=(r,kd)=>!isTta(kd)&&!PARTS[kd].hang&&!PARTS[kd].edge&&(r=='top'||RACKABLE.includes(kd));
 const bare=s=>rowsOf(s).flatMap(r=>row(s,r).filter(i=>isMesh(i)&&!s.cov[i]));
+// parts that only suit some frames: teak pieces are cut for the Slim, and the griddle goes one to a regular, collapsible or kitchen frame
+const suits=s=>{const g=s.order.filter(i=>kind(i)=='liG').length;return g<2&&!(g&&FRAMES[s.f].solo)&&(s.f=='slim'||!rowsOf(s).some(r=>row(s,r).some(i=>kind(i)=='teak')))};
 const maxHx=f=>FRAMES[f].slots*2-4, hangX=(s,hx=s.hang.hx)=>-FRAMES[s.f].slots*UNIT/2+hx*UNIT/2+UNIT;
 // the double burner's fuel canisters reach down to the hanging parts
-const clash=s=>!!s.hang&&s.order.some(i=>kind(i)=='dbl'&&Math.abs(layout(s.order)[i]-hangX(s))<171+PARTS[kind(s.hang.id)].half);
-const cantHang=(s,kd)=>s.hang?`Only one fits under the frame. Remove the ${PARTS[kind(s.hang.id)].name} first.`:FRAMES[s.f].slots<3?`${PARTS[kd].name} needs a three or four-unit frame.`:s.h<PARTS[kd].minLeg?`${PARTS[kd].name} needs ${PARTS[kd].minLeg} mm legs or taller.`:'';
+const clash=s=>!!s.hang&&s.order.some(i=>['dbl','li','liG'].includes(kind(i))&&Math.abs(layout(s.order)[i]-hangX(s))<(kind(i)=='dbl'?171:125)+PARTS[kind(s.hang.id)].half);
+const cantHang=(s,kd)=>FRAMES[s.f].solo?`Nothing hangs under the ${FRAMES[s.f].label}. Its folding legs are in the way.`:s.hang?`Only one fits under the frame. Remove the ${PARTS[kind(s.hang.id)].name} first.`:FRAMES[s.f].slots<3?`${PARTS[kd].name} needs a three or four-unit frame.`:s.h<PARTS[kd].minLeg?`${PARTS[kd].name} needs ${PARTS[kd].minLeg} mm legs or taller.`:'';
 // the rack's posts have three slots; pu and pl say which one each level sits in (0 is the highest)
 const SLOT=['Top slot','Middle slot','Bottom slot'], SLOTY=[185,307,430];
 // a rack can lose either shelf (that level is then null); a shelf on its own fits any slot
@@ -118,7 +131,7 @@ const canisters=s=>{const p=layout(s.order);return s.order.filter(i=>kind(i)=='b
 const blocked=s=>canisters(s).map(b=>[b-87,b+57]);
 const hitsFuel=(s,w,p)=>blocked(s).some(([l,r])=>p+w/2>l+.01&&p-w/2<r-.01);
 const NOFUEL='The flat burner\'s fuel canister clips to the front rail there.';
-function freeP(s,kd,side,x,exact){const w=PARTS[kd].edge,lim=(sideLen(s.f,side)-w)/2;if(lim<-1)return null;if(side=='left'||side=='right')return FRAMES[s.f].kit&&!TABLE[kd]?null:s.edge.some(e=>e.side==side)?null:0;
+function freeP(s,kd,side,x,exact){if(FRAMES[s.f].bare)return null;const w=PARTS[kd].edge,lim=(sideLen(s.f,side)-w)/2;if(lim<-1&&side!='left'&&side!='right')return null;if(side=='left'||side=='right')return FRAMES[s.f].kit&&!TABLE[kd]?null:s.edge.some(e=>e.side==side)?null:0;
   const on=s.edge.filter(e=>e.side==side),c=[-lim,lim];if(exact)c.push(x);for(let q=-lim;q<=lim;q+=12.5)c.push(q);for(const e of on)for(const d of[-1,1])c.push(e.p+d*(PARTS[kind(e.id)].edge+w)/2);if(side=='front')for(const[l,r]of blocked(s))c.push(l-w/2,r+w/2);
   const ok=c.filter(q=>Math.abs(q)<=lim+.01&&on.every(e=>Math.abs(e.p-q)>=(PARTS[kind(e.id)].edge+w)/2-.01)&&(side!='front'||!hitsFuel(s,w,q)));
   return ok.length?ok.reduce((m,q)=>Math.abs(q-x)<Math.abs(m-x)?q:m):null}
@@ -203,7 +216,8 @@ function settle(s){const bad=e=>e.side=='front'&&hitsFuel(s,PARTS[kind(e.id)].ed
   let n={...s,edge:s.edge.filter(e=>!bad(e))};for(const e of s.edge.filter(bad)){const p=freeP(n,kind(e.id),'front',e.p);if(p==null)return null;n={...n,edge:[...n.edge,{...e,p}]}}return n}
 // the same row of parts in a frame with more or fewer units; null when the parts don't fit
 function resize(o,from,to){o=[...o];let d=(FRAMES[to].slots-FRAMES[from].slots)*2;if(d>0)o.push(...gaps(d));for(;d<0;d++){const i=o.findLastIndex(isGap);if(i<0)return null;o.splice(i,1)}return norm(o)}
-const inFrame=(s,f)=>{const o=resize(s.order,s.f,f);if(!o)return null;const n={...s,f,order:o},edge=refit(n,f);return edge&&{...n,edge}};
+const inFrame=(s,f)=>{if(s.f=='slim'&&f!='slim')s={...s,order:norm(s.order.flatMap(i=>kind(i)=='teak'?gaps(1):[i]))}; // the teak pieces stay with their table
+  const o=resize(s.order,s.f,f);if(!o)return null;const n={...s,f,order:o},edge=refit(n,f);return edge&&suits(n)&&!(FRAMES[f].solo&&(s.hang||s.tta.length))?{...n,edge}:null};
 // ---------- Table Top Architect ----------
 // A clamp grips the front or back rail. It has a screw hole above and below: shafts and side trays screw into either.
 // S.tta lists what stands on clamps: {id, side, p (mm from the middle), up, r (which way it points, eighths of a turn, 0 = over the table),
@@ -227,7 +241,7 @@ function shapesOf(s,e){const kd=kind(e.id),q=e.side=='front'?1:-1,D=FRAMES[s.f].
   if(kd=='screen')box('panel',-380,380,zc-20,zc-14,3,228);
   for(const o of e.on){const x=PARTS[kd].at[o.s],y=CTOP+GROOVE[o.g];if(kind(o.id)=='cyl')disc(o.id,x,zc,34,y,y+110);else{const[a,b]=dirOf(o.r);disc(o.id,x+a*90,zc+b*90,63,y-9,y+9);disc(o.id,x,zc,12,y-10,y+10)}}
   return out}
-const STOVES=['burner','grill','dbl','bbq'];
+const STOVES=['li','liG','burner','grill','dbl','bbq'];
 function solids(s){const F=FRAMES[s.f],D=F.d/2,W=F.w/2,out=[],box=(x0,x1,z0,z1,y0,y1)=>out.push({x0,x1,z0,z1,y0,y1}),L=layout(s.order);
   for(const i of s.order)if(!isGap(i)){const k=kind(i),w=units(i)*UNIT/2-2,st=STOVES.includes(k);box(L[i]-w,L[i]+w,-176,176,st||['box','deep','deepH'].includes(k)?-140:-52,st?90:2)}
   if(s.hang){const x=hangX(s),w=PARTS[kind(s.hang.id)].half;box(x-w,x+w,-184,184,-460,-5)}
@@ -243,7 +257,7 @@ function touch(a,b){if(Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)<=1)return false;
   if(a.R&&b.R)return Math.hypot(a.cx-b.cx,a.cz-b.cz)<a.R+b.R-1;
   if(a.R||b.R){const[d,t]=a.R?[a,b]:[b,a];return Math.hypot(d.cx-Math.max(t.x0,Math.min(t.x1,d.cx)),d.cz-Math.max(t.z0,Math.min(t.z1,d.cz)))<d.R-1}
   return Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>1&&Math.min(a.z1,b.z1)-Math.max(a.z0,b.z0)>1}
-const reach=(f,kd)=>FRAMES[f].slots*UNIT/2-36-Math.max(...PARTS[kd].at);
+const reach=(f,kd)=>FRAMES[f].solo?-1:FRAMES[f].slots*UNIT/2-36-Math.max(...PARTS[kd].at);
 // does this stand fit with everything in s, not counting itself?
 function clear(s,e,around){const kd=kind(e.id);if(Math.abs(e.p)>reach(s.f,kd)+.01||(kd=='side'&&e.up&&!TOPR.includes(e.r)))return false;
   if(e.g.some((t,i)=>t&&CTOP+GROOVE[i]<PARTS[kind(t)].half_)||e.on.some(o=>kind(o.id)=='cyl'&&o.g>2))return false; // the manual keeps the cylinder stand off the top groove
@@ -275,7 +289,7 @@ function ttaAdd(s,kd,id=kd+'0'){if(PARTS[kd].stand){
   const c=sockets(s,id);if(!c.length)return null;c.sort((a,b)=>(b[0].id==sel)-(a[0].id==sel));const n=c[0][0];
   if(kd=='deepH'||kd=='shallowH')return swap(s,(c.filter(q=>q[0].id==n.id).at(kd=='deepH'?0:-1))[0]);return swap(s,n)}
 const canUnder=e=>!e.un&&(kind(e.id)=='lantern'||(kind(e.id)=='side'&&e.up));
-const ttaWhy=(s,kd)=>PARTS[kd].clip?s.tta.some(e=>['uframe','lantern'].includes(kind(e.id)))?`No room left on a shaft for the ${PARTS[kd].name}.`:`The ${PARTS[kd].name} clips to a shaft. Add a Unit Frame or a Lantern Hanger first.`:reach(s.f,kd)<0?`The ${PARTS[kd].name} needs a three or four-unit frame.`:`No free rail for the ${PARTS[kd].name}.`;
+const ttaWhy=(s,kd)=>PARTS[kd].clip?s.tta.some(e=>['uframe','lantern'].includes(kind(e.id)))?`No room left on a shaft for the ${PARTS[kd].name}.`:`The ${PARTS[kd].name} clips to a shaft. Add a Unit Frame or a Lantern Hanger first.`:FRAMES[s.f].solo?`TTA clamps don't fit the ${FRAMES[s.f].label}. Pick another frame to use them.`:reach(s.f,kd)<0?`The ${PARTS[kd].name} needs a three or four-unit frame.`:`No free rail for the ${PARTS[kd].name}.`;
 // clamps beside a stove, which the manual warns about; the windscreen is the exception
 const nearStove=s=>{const L=layout(s.order);return s.tta.some(e=>kind(e.id)!='screen'&&s.order.some(i=>STOVES.includes(kind(i))&&PARTS[kind(e.id)].at.some(x=>Math.abs(e.p+x-L[i])<units(i)*UNIT/2)))};
 // saved builds and links: keep what is well formed and fits
@@ -309,11 +323,16 @@ function ttaClick(ev){const li=ev.target.closest('li[data-id]');if(!li)return;co
   if(!n){panel();return say(a=='under'||a=='flip'?'Something under the table is in the way there.':'There is no other spot for it here.')}
   set({tta:swap(S,n).tta});const q=$('tta').querySelector(`[data-id="${id}"] [data-a="${a}"]:enabled`)||$('tta').querySelector(`[data-id="${id}"] button:enabled`);q?.focus()}
 
-const canAdd=(s,kd)=>PARTS[kd].bin?!!binAdd(s,kd+'0'):PARTS[kd].adj?!!adjustable(s):TABLE[kd]?!!tableAdd(s,kd+'0'):isTta(kd)?!!ttaAdd(s,kd):PARTS[kd].half_&&ttaAdd(s,kd)?true:PARTS[kd].edge?!!spotFor(s,kd):kd=='box'&&s.edge.some(e=>kind(e.id)=='hanger'&&!e.box)?true:PARTS[kd].hang?!cantHang(s,kd):rowsOf(s).some(r=>accepts(r,kd)&&row(s,r).filter(isGap).length>=PARTS[kd].u*2)||(kd=='tray'&&bare(s).length>0);
+// ---------- okonomiyaki griddle ----------
+const gridAdd=s=>{const li=[sel,...s.order].find(i=>i&&kind(i)=='li'&&s.order.includes(i));if(!li||FRAMES[s.f].solo||s.order.some(i=>kind(i)=='liG'))return null;
+  const o=insertAt(without(s.order,li),'liG1',layout(s.order)[li]);return o&&settle(withRow(s,'top',o))};
+const gridOff=(s,id)=>{const n=newId(parts(s),'li');return withRow(s,'top',insertAt(without(s.order,id),n,layout(s.order)[id]))};
+const gridWhy=s=>FRAMES[s.f].solo?`The griddle isn't made for the ${FRAMES[s.f].label}. It needs a regular or collapsible frame, or the kitchen.`:s.order.some(i=>kind(i)=='liG')?'Only one griddle fits on a frame.':s.order.some(i=>kind(i)=='li')?'The griddle needs half a unit more beside the LI stove. Make some room first.':'The griddle only works over the GigaPower LI Stove. Add the stove first.';
+const canAdd=(s,kd)=>PARTS[kd].grid?!!gridAdd(s):kd=='teak'&&s.f!='slim'?false:PARTS[kd].bin?!!binAdd(s,kd+'0'):PARTS[kd].adj?!!adjustable(s):TABLE[kd]?!!tableAdd(s,kd+'0'):isTta(kd)?!!ttaAdd(s,kd):PARTS[kd].half_&&ttaAdd(s,kd)?true:PARTS[kd].edge?!!spotFor(s,kd):kd=='box'&&s.edge.some(e=>kind(e.id)=='hanger'&&!e.box)?true:PARTS[kd].hang?!cantHang(s,kd):rowsOf(s).some(r=>accepts(r,kd)&&row(s,r).filter(isGap).length>=PARTS[kd].u*2)||(kd=='tray'&&bare(s).length>0);
 const binClean=s=>Array.isArray(s.bins)&&s.bins.every(b=>kind(b.id)=='bin'&&typeof b.t=='string'&&[0,1].includes(b.e)&&Number.isFinite(b.p))?binFix(s):{...s,bins:[]};
 // ---------- the kitchen's steel shelves ----------
 // how far parts reach down below the frame, in mm
-const DEEP={dbl:240,burner:225,bbq:150,grill:105,box:142,deep:142,deepH:142};
+const DEEP={li:335,liG:335,dbl:240,burner:225,bbq:150,grill:105,box:142,deep:142,deepH:142};
 function reachDown(s){let d=Math.max(40,...s.order.map(i=>DEEP[kind(i)]||0));const H=s.hang;
   if(isRack(H)){d=Math.max(d,462);for(const v of['up','low'])if(H[v])d=Math.max(d,SLOTY[slotOf(H,v)]+Math.max(25,...H[v].map(i=>DEEP[kind(i)]||0)))}else if(H)d=Math.max(d,255);
   if(s.edge.some(e=>['hanger','paper'].includes(kind(e.id))))d=Math.max(d,180);for(const e of s.tta)d=Math.max(d,kind(e.id)=='uframe'?124:e.un||!e.up?80:66);return d}
@@ -325,13 +344,13 @@ const clean=d=>{try{const s={...EMPTY,...d};if(s.hang&&kind(s.hang.id)=='rack')s
   {let n={...s,edge:[]};for(const e of s.edge)for(const side of[e.side,...PARTS[kind(e.id)].sides]){const p=freeP(n,kind(e.id),side,e.p,true);if(p!=null){n={...n,edge:[...n.edge,{...e,side,p}]};break}}s.edge=n.edge} // older builds may have parts where a canister goes
 
   if(!Array.isArray(s.sh)||s.sh.length>2||new Set(s.sh).size<s.sh.length||!s.sh.every(y=>SHELF.includes(y)))s.sh=EMPTY.sh;
-  if(!FRAMES[s.f]||!LEGS[s.h]||(FRAMES[s.f].kit&&s.h<400)||!ok(s.order)||sum(s.order)!=FRAMES[s.f].slots)return{...EMPTY};
+  if(!FRAMES[s.f]||!LEGS[s.h]||!heightOk(s.f,s.h)||(FRAMES[s.f].solo&&(s.hang||s.tta?.length))||!suits(s)||!ok(s.order)||sum(s.order)!=FRAMES[s.f].slots)return{...EMPTY};
   if(H&&(!isHang(H.id)||!(H.hx>=0&&H.hx<=maxHx(s.f))||s.h<PARTS[kind(H.id)].minLeg||(kind(H.id)=='rack'&&(!(H.up||H.low)||![H.pu,H.pl].every(i=>[0,1,2].includes(i))||(!lone(H)&&H.pu>=H.pl)||![H.up,H.low].every(o=>o===null||(ok(o)&&sum(o)==2))))))return{...EMPTY};
   const p=parts(s);return new Set(p).size==p.length&&Object.entries(s.cov).every(([m,t])=>isMesh(m)&&kind(t)=='tray')&&tablesFit(s)?kitFix(binClean(ttaClean(prune(s)))):{...EMPTY}}catch{return{...EMPTY}}};
 
 // ---------- share links: the whole build as a short code, e.g. 1-std4-830-4-a0h000000-0-0-z ----------
 // Links people have already sent rely on these letters. Add new parts with new letters; never change or reuse one.
-const CODE={burner:'a',grill:'b',dbl:'c',bbq:'d',bamboo:'e',bambooW:'f',tray:'g',trayH:'h',board:'i',box:'j',deep:'k',shallow:'l',rack:'m',shelf:'n',extL:'o',extS:'p',hanger:'q',paper:'r',uframe:'s',lantern:'t',side:'u',screen:'v',cyl:'w',cup:'x',deepH:'y',shallowH:'z'};
+const CODE={li:'1',liG:'2',bambooH:'3',teak:'4',burner:'a',grill:'b',dbl:'c',bbq:'d',bamboo:'e',bambooW:'f',tray:'g',trayH:'h',board:'i',box:'j',deep:'k',shallow:'l',rack:'m',shelf:'n',extL:'o',extS:'p',hanger:'q',paper:'r',uframe:'s',lantern:'t',side:'u',screen:'v',cyl:'w',cup:'x',deepH:'y',shallowH:'z'};
 const TCODE={tabL:'A',tabR:'B',tabLL:'C',tabRL:'D',cornL:'E',cornR:'F',angL:'G',angR:'H'}, ecode=k=>TCODE[k]||CODE[k], ekind=c=>KIND[c]||Object.keys(TCODE).find(k=>TCODE[k]==c);
 const KIND=Object.fromEntries(Object.entries(CODE).map(([k,c])=>[c,k])), SIDES={f:'front',b:'back',l:'left',r:'right'};
 // parts are letters, 0 is half a unit of open space, a capital is a mesh tray with a steel tray on top, _ is a rack shelf that was removed
@@ -339,7 +358,7 @@ function encode(s){const rowC=o=>o.map(i=>isGap(i)?'0':s.cov[i]?CODE[kind(i)].to
   return[1,s.f,s.h,(s.lids?1:0)+(s.gas?4:0),rowC(s.order),H?CODE[kind(H.id)]+H.hx+(isRack(H)?`${H.pu}${H.pl}.${H.up?rowC(H.up):'_'}.${H.low?rowC(H.low):'_'}`:''):0,
     s.edge.map(e=>ecode(kind(e.id))+e.side[0]+String(Math.round(e.p*4)+5000).padStart(4,'0')+(e.box?'x':'')+(e.low?'l':'')+(e.ch||[]).map(i=>TCODE[kind(i)]).join('')).join('')||0,...(s.tta.length?['t'+s.tta.map(ttaCode).join('.')]:[]),...(s.bins.length?['g'+s.bins.map(b=>hosts(s).findIndex(h=>h.id==b.t).toString(36)+b.e+String(Math.round(b.p*4)+5000).padStart(4,'0')).join('')]:[]),...(isKit(s)?['k'+s.sh.map(y=>SHELF.indexOf(y)).join('')]:[]),'z'].join('-')}
 // returns a build, or null when the code is damaged
-function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0]+|_)\.([a-zA-Z0]+|_))?)-(0|(?:[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*)+)(?:-t([\w.]+))?(?:-g((?:[0-9a-z][01]\d{4})+))?(?:-k([0-3]{0,2}))?-z$/.exec(c);if(!m)return null;
+function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0-4]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0-4]+|_)\.([a-zA-Z0-4]+|_))?)-(0|(?:[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*)+)(?:-t([\w.]+))?(?:-g((?:[0-9a-z][01]\d{4})+))?(?:-k([0-3]{0,2}))?-z$/.exec(c);if(!m)return null;
   const n={},cov={},id=k=>{if(!k)throw 0;n[k]=(n[k]||0)+1;return k+n[k]};
   const rowD=t=>norm([...t].map(c=>{if(c=='0')return'gap0';const l=c.toLowerCase(),i=id(KIND[l]);if(l!=c)cov[i]=id('tray');return i}));
   const order=rowD(m[4]),hang=m[5]=='0'?null:{id:id(KIND[m[6]]),hx:+m[7],...(m[8]?{pu:+m[8],pl:+m[9],up:m[10]=='_'?null:rowD(m[10]),low:m[11]=='_'?null:rowD(m[11])}:{})};
@@ -355,16 +374,19 @@ function nextSide(id){const e=S.edge.find(q=>q.id==id),kd=kind(id),L=PARTS[kd].s
 function nudge(id,d){const e=S.edge.find(q=>q.id==id),kd=kind(id),lim=(sideLen(S.f,e.side)-PARTS[kd].edge)/2;for(let x=e.p+d*50;Math.abs(x)<=lim+50;x+=d*50){const p=freeP(others(id),kd,e.side,x);if(p!=null&&(p-e.p)*d>1)return p}return null}
 const btn=(a,label,sign,off)=>`<button data-a="${a}" aria-label="${label}" ${off?'disabled':''}>${sign}</button>`;
 function rowHtml(r){const o=row(S,r);let h='',run=0;const end=()=>{if(run)h+=`<li class="gap"><div>Open space<small>${un(run/2)}</small></div></li>`;run=0};
-  o.forEach((id,i)=>{if(isGap(id)){run++;return}end();const p=PARTS[kind(id)],t=S.cov[id];
-    h+=`<li class="${id==sel?'sel':''}" data-id="${id}"><div>${p.name}<small>${un(p.u)}</small></div>${btn(-1,`Move ${p.name} left`,'←',!i)}${btn(1,`Move ${p.name} right`,'→',i==o.length-1)}${btn('x',`Remove ${p.name}`,'×')}</li>`;
+  o.forEach((id,i)=>{if(isGap(id)){run++;return}end();const p=PARTS[kind(id)],t=S.cov[id],K=kind(id);
+    h+=`<li class="${id==sel?'sel':''}" data-id="${id}"><div>${p.name}<small>${un(p.u)}${K=='li'?', on its joint kit':''}</small></div>${btn(-1,`Move ${p.name} left`,'←',!i)}${btn(1,`Move ${p.name} right`,'→',i==o.length-1)}${btn('x',`Remove ${p.name}`,'×')}</li>`;
+    if(K=='liG')h+=`<li class="on" data-id="${id}"><div>${PARTS.grid.name}<small>Over the stove</small></div>${btn('gridx','Remove the griddle','×')}</li>`;
+    else if(K=='li'&&gridAdd({...S,order:S.order}))h+=`<li class="on" data-id="${id}"><button class="put" data-a="grid">Put the griddle on top</button></li>`;
     if(t)h+=`<li class="on ${t==sel?'sel':''}" data-id="${t}"><div>Stainless Tray<small>Resting on top</small></div>${btn('x','Remove the tray on top','×')}</li>`;
     else if(isMesh(id))h+=`<li class="on" data-id="${id}"><button class="put" data-a="cover">Put a steel tray on top</button></li>`});end();return h}
 function panel(){
   const o=S.order, left=open_(), F=FRAMES[S.f], H=S.hang, all=parts(S);
   $('fill').textContent=left==F.slots?(all.length?`0 of ${F.slots} units`:'Empty'):left?`${F.slots-left} of ${F.slots} units`:'Full';
-  $('frames').innerHTML=Object.entries(FRAMES).map(([k,f])=>`<button id="f-${k}" data-f="${k}" aria-pressed="${S.f==k}" ${used(o)>f.slots||(H&&f.slots<3)||!inFrame(S,k)?`disabled title="Remove parts first"`:''}>${f.label}<span>${f.sub}</span></button>`).join('');
+  $('frames').innerHTML=Object.entries(FRAMES).map(([k,f])=>`<button id="f-${k}" data-f="${k}" aria-pressed="${S.f==k}" ${used(o)>f.slots||(H&&f.slots<3)||!inFrame(S,k)?`disabled title="${H&&f.solo||S.tta.length&&f.solo?'Remove hanging and clamp-on parts first':'Remove parts first'}"`:''}>${f.label}<span>${f.sub}</span></button>`).join('');
+  $('fillwood').hidden=!F.set||!left;
   $('shelves').hidden=!F.kit;if(F.kit){const m=shelfTop(S);$('sh').innerHTML=SHELF.map(y=>`<button data-y="${y}" aria-pressed="${S.sh.includes(y)}" ${y>m?`disabled title="No room under what's above"`:''}>${y}<span>mm</span></button>`).join('')}
-  $('legs').innerHTML=Object.entries(LEGS).map(([h,s])=>`<button id="h${h}" data-h="${h}" aria-pressed="${S.h==h}" ${H&&h<PARTS[kind(H.id)].minLeg?`disabled title="Too short for the hanging rack"`:h==300&&F.kit?`disabled title="The kitchen has no 300 mm setting"`:h==300&&S.edge.some(e=>e.low)?`disabled title="A table is lowered"`:''}>${h}<span>${s[0]}</span></button>`).join('');
+  $('legs').innerHTML=Object.entries(LEGS).map(([h,s])=>`<button id="h${h}" data-h="${h}" aria-pressed="${S.h==h}" ${F.fix&&h!=F.fix?`disabled title="The ${F.label} has its own folding legs"`:H&&h<PARTS[kind(H.id)].minLeg?`disabled title="Too short for the hanging rack"`:h==300&&F.kit?`disabled title="The kitchen has no 300 mm setting"`:h==300&&S.edge.some(e=>e.low)?`disabled title="A table is lowered"`:''}>${h}<span>${s[0]}</span></button>`).join('');
   $('order').innerHTML=rowHtml('top');
   $('underbox').hidden=!H;
   if(H){const p=PARTS[kind(H.id)];$('under').innerHTML=`<li class="${H.id==sel?'sel':''}" data-id="${H.id}"><div>${p.name}<small>2 units wide</small></div>${btn(-1,`Move ${p.name} left`,'←',H.hx<=0)}${btn(1,`Move ${p.name} right`,'→',H.hx>=maxHx(S.f))}${btn('x',`Remove ${p.name}`,'×')}</li>`+(isRack(H)?['up','low'].filter(v=>H[v]).map(v=>{const n=shelfName(H,v),i=slotOf(H,v),b=(d,w)=>`<button data-lv="${v}" data-d="${d}" aria-label="${w} the ${n.toLowerCase()}" ${canSlot(v,i+d,H)?'':'disabled'}>${d<0?'↑':'↓'}</button>`;return`<li class="lvl"><div>${n}<small>${SLOT[i]}</small></div>${b(-1,'Raise')}${b(1,'Lower')}${lone(H)?'':`<button data-cut="${v}" aria-label="Remove the ${n.toLowerCase()}">×</button>`}</li>${rowHtml(v)}`}).join('')+(lone(H)?'<li class="on"><button class="put" data-shelf>Put the second shelf back</button></li>':''):'')}
@@ -377,11 +399,11 @@ function panel(){
   $('ttabox').hidden=!S.tta.length;$('tta').innerHTML=S.tta.map(ttaHtml).join('');$('warn3').hidden=!nearStove(S);
   $('warn').hidden=!clash(S);$('warn2').hidden=!tight(S);
   const has=(...k)=>all.some(i=>k.includes(kind(i)));
-  $('lids').hidden=!has('box');$('gas').hidden=!has('burner','dbl');$('optbox').hidden=!has('box','burner','dbl');
+  $('lids').hidden=!has('box');$('gas').hidden=!has('burner','dbl','li','liG');$('optbox').hidden=!has('box','burner','dbl','li','liG');
   for(const k of['lids','gas'])$(k).setAttribute('aria-pressed',S[k]);
   $('undo').disabled=!past.length;$('clear').disabled=$('share').disabled=!all.length;
-  for(const b of tiles){const n=b.dataset.k=='adjust'?S.edge.filter(e=>e.low).length:all.filter(i=>kind(i)==b.dataset.k).length;b.lastChild.textContent=n||'';b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k))}
-  $('framenow').textContent=F.kit?F.label:`${F.label}, ${F.sub.toLowerCase()}`;$('legsnow').textContent=`${S.h} mm, ${LEGS[S.h][0].toLowerCase()}`;
+  for(const b of tiles){const n=b.dataset.k=='adjust'?S.edge.filter(e=>e.low).length:all.filter(i=>kind(i)==(b.dataset.k=='grid'?'liG':b.dataset.k)||b.dataset.k=='li'&&kind(i)=='liG').length;b.lastChild.textContent=n||'';b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k))}
+  $('framenow').textContent=F.kit||F.solo?F.label:`${F.label}, ${F.sub.toLowerCase()}`;$('legsnow').textContent=`${S.h} mm, ${LEGS[S.h][0].toLowerCase()}`;
 }
 // once a shared build is changed it is yours, so the link leaves the address bar
 const save=()=>{if(!window.claude&&location.search)history.replaceState(null,'',location.pathname);window.claude?.hot?.snapshot?.(()=>S);try{localStorage.setItem('igt-build-v2',JSON.stringify(S))}catch{}};
@@ -393,8 +415,8 @@ function set(p,live){const n={...S,...p};
   if(!live&&n.bins.length)p={...p,bins:binFix({...n,...p}).bins};
   let moved=false;if(!live){const n2={...S,...p},f=kitFix(n2);if(f!=n2){moved=''+n2.sh==''+S.sh&&n2.f==S.f;p={...p,sh:f.sh}}}
   if(!live){past.push(S);if(past.length>60)past.shift()}S={...S,...p};panel();sync();if(!live){save();say(moved?'The steel shelves moved to make room.':'')}}
-const why=kd=>PARTS[kd].bin?binWhy(S):PARTS[kd].adj?adjustWhy(S):TABLE[kd]?'There is no free spot for that table. Remove something from the edge first.':isTta(kd)?ttaWhy(S,kd):PARTS[kd].edge?(FRAMES[S.f].slots<PARTS[kd].minSlots?`The ${PARTS[kd].name} needs a three or four-unit frame.`:`No room left on the edge for the ${PARTS[kd].name}.`):PARTS[kd].hang?cantHang(S,kd):`No room for the ${PARTS[kd].name}. It needs ${un(PARTS[kd].u).toLowerCase()}.`;
-function addPart(kd){if(!canAdd(S,kd))return say(why(kd));
+const why=kd=>PARTS[kd].grid?gridWhy(S):kd=='teak'&&S.f!='slim'?'The teak pieces are cut for the IGT Slim. Pick that frame to use them.':FRAMES[S.f].bare&&PARTS[kd].edge?'Nothing attaches to the sides of the IGT Slim.':PARTS[kd].bin?binWhy(S):PARTS[kd].adj?adjustWhy(S):TABLE[kd]?'There is no free spot for that table. Remove something from the edge first.':isTta(kd)?ttaWhy(S,kd):PARTS[kd].edge?(FRAMES[S.f].slots<PARTS[kd].minSlots?`The ${PARTS[kd].name} needs a three or four-unit frame.`:`No room left on the edge for the ${PARTS[kd].name}.`):PARTS[kd].hang?cantHang(S,kd):`No room for the ${PARTS[kd].name}. It needs ${un(PARTS[kd].u).toLowerCase()}.`;
+function addPart(kd){if(!canAdd(S,kd))return say(why(kd));if(PARTS[kd].grid){const n=gridAdd(S);sel='liG1';return set(n)}
   if(PARTS[kd].adj){const e=adjustable(S);sel=e.id;set(lower(S,e,true));return say(`Lowered to ${DOWN[S.h]} mm.`)}const id=newId(parts(S),kd);let s=PARTS[kd].bin?binAdd(S,id):TABLE[kd]?tableAdd(S,id):isTta(kd)||PARTS[kd].half_?ttaAdd(S,kd,id):null,fuel=false;const eh=S.edge.find(e=>kind(e.id)=='hanger'&&!e.box);
   if(s);else if(PARTS[kd].edge)s={...S,edge:spotFor(S,kd,id)};
   else if(kd=='box'&&eh&&(sel==eh.id||!rowsOf(S).some(r=>insertAt(row(S,r),id,null))))s={...S,edge:S.edge.map(e=>e==eh?{...e,box:id}:e)};
@@ -411,10 +433,15 @@ function remove(id){sel=null;const t=S.cov[id],r=rowOf(S,id);
   if(t&&r){const o=row(S,r).map(i=>i==id?t:i);return set(prune(withRow(S,r,o)))} // the tray drops into the slot
   set(prune(take(S,id)))}
 
-const CATS={stoves:['burner','grill','dbl','bbq'],surfaces:['bamboo','bambooW','tray','trayH','board'],extensions:['tabL','tabR','cornL','cornR','angL','angR','tabLL','tabRL','extL','extS','adjust'],accessories:['box','deep','shallow','rack','shelf','hanger','paper','bin'],tta:['uframe','lantern','screen','side','shallowH','deepH','cyl','cup']};
-for(const c in CATS)$('c-'+c).querySelector('.tiles').innerHTML=CATS[c].map(k=>{const p=PARTS[k];return`<button id="t-${k}" data-k="${k}"><i></i><span>${p.name}</span><small>${p.stand?p.at.length+(p.at.length>1?' clamps':' clamp'):p.clip?'On a shaft':p.adj?'Lowers a table':p.bin?'On an extension':TABLE[k]?'Plus 2 legs':p.edge?'On the edge':p.hang?'Under frame':un(p.u)}</small><b></b></button>`}).join('');
+const CATS={stoves:['burner','grill','dbl','bbq','li','grid'],surfaces:['bamboo','bambooW','bambooH','teak','tray','trayH','board'],extensions:['tabL','tabR','cornL','cornR','angL','angR','tabLL','tabRL','extL','extS','adjust'],accessories:['box','deep','shallow','rack','shelf','hanger','paper','bin'],tta:['uframe','lantern','screen','side','shallowH','deepH','cyl','cup']};
+const kd2=k=>k=='li'?'1.5 units, with joint kit':k=='teak'?'Half unit, Slim only':'';
+for(const c in CATS)$('c-'+c).querySelector('.tiles').innerHTML=CATS[c].map(k=>{const p=PARTS[k];return`<button id="t-${k}" data-k="${k}"><i></i><span>${p.name}</span><small>${p.stand?p.at.length+(p.at.length>1?' clamps':' clamp'):p.clip?'On a shaft':p.grid?'On the LI stove only':kd2(k)||p.adj?kd2(k)||'Lowers a table':p.bin?'On an extension':TABLE[k]?'Plus 2 legs':p.edge?'On the edge':p.hang?'Under frame':un(p.u)}</small><b></b></button>`}).join('');
 const tiles=[...document.querySelectorAll('.tiles button')];
-$('frames').onclick=e=>{const f=e.target.closest('button')?.dataset.f;if(!f||f==S.f)return;const n=inFrame(S,f);if(!n)return;const hang=S.hang&&{...S.hang,hx:Math.min(S.hang.hx,Math.max(0,maxHx(f)))};set({f,h:FRAMES[f].kit?Math.max(400,S.h):S.h,order:n.order,hang,edge:n.edge});$('f-'+f).focus()};
+$('frames').onclick=e=>{const f=e.target.closest('button')?.dataset.f;if(!f||f==S.f)return;const n=inFrame(S,f);if(!n)return;const hang=S.hang&&{...S.hang,hx:Math.min(S.hang.hx,Math.max(0,maxHx(f)))};set({f,h:heightFor(f,S.h),order:n.order,hang,edge:n.edge});$('f-'+f).focus()};
+// the wood pieces the table is sold with, put into whatever space is open
+$('fillwood').onclick=()=>{const F=FRAMES[S.f];let s=S;if(!S.order.some(i=>!isGap(i))){const o=[];for(const k of F.set)o.push(newId(o,k));s=withRow(S,'top',o)}
+  else for(const k of F.fill)for(let g=0;;g++){const run=s.order.findIndex((i,n)=>isGap(i)&&(PARTS[k].u==.5||isGap(s.order[n+1]||'x')));if(run<0||g>8)break;const o=[...s.order];o.splice(run,PARTS[k].u*2,newId(parts(s),k));s=withRow(s,'top',norm(o))}
+  sel=null;set(s)};
 $('sh').onclick=e=>{const y=+e.target.closest('button')?.dataset.y;if(!y)return;let o=S.sh.filter(v=>v!=y);if(o.length==S.sh.length){if(o.length>1){const far=o.reduce((m,v)=>Math.abs(v-y)<Math.abs(m-y)?v:m);o=o.filter(v=>v!=far)}o.push(y)}set({sh:o.sort((a,b)=>a-b)});$('sh').querySelector(`[data-y="${y}"]`).focus()};
 $('legs').onclick=e=>{const b=e.target.closest('button');if(b){set({h:+b.dataset.h});$('h'+S.h).focus()}};
 for(const list of[$('order'),$('under'),$('edge')])list.onclick=e=>{const cut=e.target.closest('[data-cut]')?.dataset.cut;if(cut){sel=S.hang.id;set({hang:null,...dropShelf(S,cut)});list.querySelector('[data-shelf]').focus();return}
@@ -422,6 +449,7 @@ for(const list of[$('order'),$('under'),$('edge')])list.onclick=e=>{const cut=e.
   const L=e.target.closest('button[data-lv]');if(L){const v=L.dataset.lv,d=+L.dataset.d,q=v=='up'?'pu':'pl';set({hang:toSlot(S.hang,v,S.hang[q]+d)});const n=x=>list.querySelector(`[data-lv="${v}"][data-d="${x}"]:enabled`);(n(d)||n(-d))?.focus();return}
   const li=e.target.closest('li[data-id]');if(!li)return;const id=li.dataset.id,a=e.target.closest('button')?.dataset.a;
   if(!a){sel=id;panel();return}if(a=='x')return remove(id);
+  if(a=='grid'){sel=id;const n=gridAdd(S);sel='liG1';return n&&set(n)}if(a=='gridx'){const n=gridOff(S,id);sel=null;return set(n)}
   if(a=='cover')return set({cov:{...S.cov,[id]:newId(parts(S),'tray')}});
   const bin=S.bins.find(b=>b.id==id);if(bin){const n=a=='bflip'?binFlip(S,bin):binSlide(S,bin,+a.slice(1));sel=id;if(n)set({bins:S.bins.map(b=>b==bin?n:b)});(list.querySelector(`[data-id="${id}"] [data-a="${a}"]:enabled`)||list.querySelector(`[data-id="${id}"] button:enabled`))?.focus();return}
   const ed=S.edge.find(q=>q.id==id),upd=c=>set({edge:S.edge.map(q=>q.id==id?{...q,...c}:q)});
@@ -437,7 +465,7 @@ $('undo').onclick=()=>{if(past.length){S=past.pop();panel();sync();save();say()}
 
 
 // ---------- search ----------
-const WORDS={burner:'stove cook gas fire',grill:'stove cook gas plate bbq',dbl:'stove cook gas two',bbq:'stove charcoal fire grill',bamboo:'wood top insert surface',bambooW:'wood top insert surface',tray:'steel lid insert surface',trayH:'steel lid insert surface',board:'cutting knife wood',box:'storage steel container',deep:'basket wire storage',shallow:'basket wire storage',rack:'shelf storage under',shelf:'storage under rack',hanger:'box storage',paper:'roll kitchen towels korogi',
+const WORDS={li:'giga power gouen stove cook gas single high output wok joint kit',grid:'stainless steel teppan plate flat top grill iron',bambooH:'wood top insert surface entry',teak:'wood top insert surface',burner:'stove cook gas fire',grill:'stove cook gas plate bbq',dbl:'stove cook gas two',bbq:'stove charcoal fire grill',bamboo:'wood top insert surface',bambooW:'wood top insert surface',tray:'steel lid insert surface',trayH:'steel lid insert surface',board:'cutting knife wood',box:'storage steel container',deep:'basket wire storage',shallow:'basket wire storage',rack:'shelf storage under',shelf:'storage under rack',hanger:'box storage',paper:'roll kitchen towels korogi',
   tabL:'extension wood dining side',tabR:'extension wood dining side',tabLL:'extension wood dining side',tabRL:'extension wood dining side',cornL:'extension l shape curved round',cornR:'extension l shape curved round',angL:'extension trapezoid open table',angR:'extension trapezoid open table',extL:'slide wood side table',extS:'slide wood side table regular',bin:'trash rubbish waste bag holder gabbing extension',adjust:'joint lower step drop sitting standing extension',
   uframe:'table top architect clamp shelf',lantern:'table top architect clamp light lamp hook',screen:'table top architect clamp wind guard',side:'table top architect clamp round drawer',shallowH:'table top architect basket',deepH:'table top architect basket',cyl:'table top architect utensil cutlery',cup:'table top architect ring mug'};
 let wasOpen=null;const secs=[...document.querySelectorAll('#menu details')];
@@ -484,13 +512,15 @@ const bam=tex(1024,1434,(g,w,h)=>{const n=23,s=h/n;for(let i=0;i<n;i++){const y=
   g.fillStyle='rgba(84,48,18,.28)';g.fillRect(0,y,w,1.5)}});
 bam.colorSpace=T.SRGBColorSpace;
 const pale=tex(512,732,(g,w,h)=>{g.fillStyle='#d9bf9c';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=Math.random()<.5?`rgba(150,112,66,${rnd(.02,.09)})`:`rgba(255,240,210,${rnd(.02,.1)})`;g.fillRect(rnd(0,w),rnd(-300,h),rnd(1,4),rnd(120,700))}});pale.colorSpace=T.SRGBColorSpace;
+const teakT=tex(256,732,(g,w,h)=>{g.fillStyle='#94714f';g.fillRect(0,0,w,h);for(let i=0;i<520;i++){g.fillStyle=Math.random()<.55?`rgba(86,52,26,${rnd(.03,.16)})`:`rgba(206,166,122,${rnd(.03,.14)})`;g.fillRect(rnd(0,w),rnd(-300,h),rnd(1,5),rnd(160,760))}});teakT.colorSpace=T.SRGBColorSpace;
 const mesh=tex(64,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=11;g.strokeRect(0,0,w,h);g.strokeStyle='#aaa';g.lineWidth=5;g.strokeRect(0,0,w,h)},[22,29]);
 const braid=tex(16,16,(g,w,h)=>{const q=g.createLinearGradient(0,0,w,0);q.addColorStop(0,'#111');q.addColorStop(.5,'#fff');q.addColorStop(1,'#111');g.fillStyle=q;g.fillRect(0,0,w,h)},[58,1]);
 const M=(color,metalness,roughness,x)=>new T.MeshStandardMaterial({color,metalness,roughness,...x});
 const steel=M(0xa3a7a7,1,.5,{roughnessMap:brush}), bright=M(0xa2a5a4,1,.24), alu=M(0x8f9497,.9,.42), nylon=M(0x17191a,.05,.52),
  tube=M(0xd4d6d5,1,.14), rodM=M(0xc9c9c6,1,.18), inside=M(0x868a89,1,.42,{side:T.DoubleSide}), dark=M(0x0c0d0d,.2,.8), rivet=M(0x4d5254,.9,.4),
  cream=M(0xe2cfa6,.1,.75), bronze=M(0x4a2f1f,.75,.5), gold=M(0xa98a45,.75,.34), hose=M(0x9b968b,.95,.38,{bumpMap:braid,bumpScale:2.5}), wood=M(0xffffff,0,.6,{map:bam}),
- birch=M(0xffffff,0,.7,{map:pale}), cast=M(0x23282c,.45,.5), enamel=M(0x121314,.2,.28), mint=M(0xa9bab6,.3,.36),
+ birch=M(0xffffff,0,.7,{map:pale}), cast=M(0x23282c,.45,.5), enamel=M(0x121314,.2,.28), mint=M(0xa9bab6,.3,.36), canW=M(0xc3c9cc,.35,.34), satinA=M(0xb2b6b6,1,.36,{roughnessMap:brush}), panM=M(0xa5a9a9,1,.42,{roughnessMap:brush}), ringM=M(0xa6aaaa,1,.2,{side:T.DoubleSide}),
+ teakA=[M(0xe2d2c2,0,.62,{map:teakT}),M(0xcdbcab,0,.62,{map:teakT})], teakD=M(0xb7a596,0,.55,{map:teakT}),
  ink=M(0x292623,.25,.55), blued=M(0x4a545b,.85,.42), copper=M(0xa07a63,.95,.3), brass=M(0xb98d3c,.95,.3), blade=M(0xb9bcbc,1,.3), grip=M(0x0d0e0f,.05,.24), coal=M(0x4a4d4e,.8,.5),
  net=M(0xb9bdbd,.95,.35,{map:mesh,transparent:true,alphaTest:.35,side:T.DoubleSide});
 const add=(g,geo,mat,x=0,y=0,z=0)=>{const m=new T.Mesh(geo,mat);m.position.set(x*k,y*k,z*k);m.castShadow=m.receiveShadow=true;g.add(m);return m};
@@ -526,6 +556,34 @@ const joint=(g,x,mat)=>{add(g,rbox(36,30,28,2.5),mat,x,-15,17);add(g,box(36,3.6,
 const extension=(g,L,c)=>{add(g,sheet(outline(L,218,17),12,1.3),wood,0,0,111.5);for(const q of[-1,1]){add(g,rbox(22,17,44,1.5),alu,q*c,-20.6,24);add(g,box(22,3.6,8),alu,q*c,-10.5,-.5);add(g,box(22,9,3),alu,q*c,-12,2.6)}};
 // upright sheet whose outline is drawn in depth (z) and height (y)
 const side=(s,t)=>{const G=new T.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:20});G.translate(0,0,-t/2);G.scale(k,k,k);G.rotateY(-Math.PI/2);return G};
+// GigaPower LI stove, drawn from the table top down: windscreen ring, folding supports, burner, crossed plates, hanging canister and legs
+const liStove=(g,flat)=>{const R=114,a4=i=>Math.PI/4+i*Math.PI/2,at=(r,y,a)=>[Math.cos(a)*r,y,Math.sin(a)*r];
+ const ring=new T.Shape();ring.moveTo(0,0);add(g,lathe([[R+4,3],[R+5.5,4.5],[R+5.5,7],[R+.6,9],[R,14],[R,40],[R+1.6,42.5],[R-.2,43],[R-1.8,40],[R-1.8,14],[R-3,9],[R+4,3]],96),bright).material=ringM;
+ for(let i=0;i<18;i++){const a=i/18*Math.PI*2+.1,m=add(g,cyl(4,4,R*.035,16),dark,Math.cos(a)*(R-.8),25,Math.sin(a)*(R-.8));m.rotation.set(0,-a,0);m.rotateZ(Math.PI/2);m.scale.x=1.45}
+ // burner: domed disc with a ring of openings on a short neck
+ add(g,lathe([[0,10],[34,10],[47,16],[49,22],[48,27],[40,29],[0,30]],64),steel);for(let i=0;i<8;i++){const a=i/8*Math.PI*2;add(g,cyl(5.5,5.5,.6,18),dark,Math.cos(a)*30,29.7,Math.sin(a)*30)}for(let i=0;i<48;i++){const a=i/48*Math.PI*2;add(g,box(2.6,5,1.3),dark,Math.cos(a)*48.6,22,Math.sin(a)*48.6).rotation.y=-a}
+ add(g,cyl(5,5,1,24),bright,0,30.4,0);add(g,cyl(9,9,44,28),bright,0,-12,0);add(g,lathe([[0,-78],[34,-78],[36,-70],[30,-56],[14,-40],[9,-34],[0,-34]],40),steel);
+ for(const q of[-1,1])wire(g,[[q*16,14,18],[q*16,-26,22],[q*16,-58,24]],2.6,brass);
+ const plate=s=>{const G=new T.ExtrudeGeometry(new T.Shape(s.map(([x,y])=>new T.Vector2(x,y))),{depth:2.4,bevelEnabled:false});G.translate(0,0,-1.2);G.scale(k,k,k);return G};
+ const Y=plate([[122,1],[128,1],[128,-6],[117,-10],[112,-22],[74,-58],[74,-66],[98,-104],[96,-128],[84,-138],[66,-122],[52,-78],[36,-70],[36,-50],[52,-48],[96,-10],[108,-3],[114,-4],[118,-4]]);
+ const arm=plate([[-14,-6],[-8,8],[0,10],[8,4],[70,10],[76,18],[80,30],[72,30],[68,27],[60,30],[52,27],[44,30],[36,27],[28,30],[20,27],[8,26],[-14,18]]);
+ for(let i=0;i<4;i++){const a=a4(i),P=new T.Group();g.add(P);P.rotation.y=-a;add(P,Y,satinA);for(const y of[-112,-126])add(P,cyl(3.4,3.4,7,14),bright,86,y,0).rotation.x=Math.PI/2;
+  const A=add(P,arm,satinA,R-12,38,0);if(flat){A.position.set((R-14)*k,.4,0);A.rotation.y=2.2;A.scale.set(.62,.34,1)}add(P,cyl(5,5,6,18),bright,R-10,flat?34:42,0).rotation.x=Math.PI/2;
+  // telescoping leg with a rubber foot
+  const s=new T.Vector3(.80,-1.02,0),e=new T.Vector3(1.74,-3.12,0),L=s.distanceTo(e),t=Math.atan2(e.x-s.x,s.y-e.y),leg=new T.Group();leg.name='li-leg';P.add(leg);leg.position.copy(s);leg.rotation.z=t;
+  add(leg,cyl(9.6,9.6,L/k*.62,28),tube,0,-L/k*.31,0);add(leg,cyl(8,8,L/k*.45,28),tube,0,-L/k*.78,0);add(leg,lathe([[0,0],[13.5,0],[14.5,3],[11.5,18],[10,24],[0,24]],28),nylon,0,-L/k-8,0);for(let n=0;n<4;n++)add(leg,cyl(2,2,19.8,10),dark,0,-52-n*18,0).rotation.x=Math.PI/2}
+ // canister, valve end down
+ const w=new T.Group(),f=new T.Group();g.add(w);w.add(f);gas.push(f);const P=[[0,0],[42,0],[48,-4],[49,-10],[49,-92]];for(let i=1;i<=9;i++){const a=i/9*Math.PI/2;P.push([18+31*Math.cos(a),-92-28*Math.sin(a)])}P.push([16,-124],[0,-124]);add(f,lathe(P,56),canW,0,-84,0);
+ add(f,cyl(14,14,4,28),bright,0,-209,0);add(f,rbox(24,13,18,2),brass,2,-217,0);add(f,cyl(5,5,24,18),brass,16,-223,0).rotation.z=Math.PI/2;
+ wire(f,[[28,-223,0],[60,-232,18],[56,-240,-14],[28,-224,0]],1.3,rodM,3);wire(f,[[8,-217,8],[44,-206,32],[58,-150,38],[42,-86,28],[14,-58,14]],2.8,hose,26);wire(f,[[8,-217,8],[36,-211,26],[50,-190,34]],4,nylon,12);
+ wire(g,[[20,-46,-8],[112,-46,-46],[108,-62,-52],[20,-50,-8]],1.6,rodM,5)};
+const jointKit=g=>{const pts=outline(377-8,362-8,14).getSpacedPoints(120).slice(0,-1).map(p=>new T.Vector3(p.x*k,-.035,p.y*k));add(g,new T.TubeGeometry(new T.CatmullRomCurve3(pts,true),260,.035,12,true),rodM);
+ const c=new T.TorusGeometry(1.215,.028,12,96);c.rotateX(Math.PI/2);add(g,c,rodM,0,-1,0);for(const s of[-1,1])wire(g,[[s*126,2.5,-182],[s*126,2.5,-170],[s*108,-6.5,-64],[s*108,-6.5,64],[s*126,2.5,170],[s*126,2.5,182]],3,rodM,9)};
+// griddle: a deep pan between two slotted wings, on folded side legs that rest on the rails
+const griddle=g=>{const W=430,D=346,H=95;add(g,sheet(outline(W,D,2),5,.6),panM,0,H-29,0);
+ for(const q of[-1,1]){add(g,rbox(W,31,3,1),satinA,0,H-17.5,q*(D/2-1.5));add(g,rbox(3,29,D,1),satinA,q*(W/2-1.5),H-16.5,0);
+  const w=outline(42,358,2.5);w.holes.push(slot(7,104,q*4,0));add(g,sheet(w,2.6,.4),satinA,q*(W/2+19),H,0);
+  add(g,rbox(3,H-4,354,1),satinA,q*(W/2+7),(H-4)/2+1,0);add(g,rbox(28,3,354,1),satinA,q*(W/2+19),1.5,0);add(g,rbox(3,12,354,1),satinA,q*(W/2+32),7,0)}};
 const slot2=(w,h,x,y)=>{const p=new T.Path(),r=h/2,q=w/2-r;p.absarc(x+q,y,r,-Math.PI/2,Math.PI/2);p.absarc(x-q,y,r,Math.PI/2,Math.PI*1.5);p.closePath();return p};
 // folded steel cover: flat top, round finger hole, edges turned down
 const cover=(g,w,d,h,r)=>{const s=outline(w,d,1.5);s.holes.push(hole(r));add(g,sheet(s,1.2),steel);
@@ -577,6 +635,11 @@ const make={
   add(fuel,lathe([[14,0],[24,-3],[42,-13],[52,-26],[55,-40],[55,-162],[54,-164]],64),gold,0,ry-18,cz);add(fuel,lathe([[54,-163],[56.5,-163.5],[56.5,-167],[54,-168],[0,-165]],64),bright,0,ry-18,cz);
 },
  bambooW(g){make.bamboo(g,249.5)},
+ bambooH(g){make.bamboo(g,62.3)},
+ teak(g){for(const s of[-1,1])add(g,sheet(outline(68.6,402,2),13,1),teakA[(s+1)/2],s*34.7,0,0);for(const z of[-120,120])add(g,rbox(118,8,24,1.5),teakA[0],0,-16.5,z)},
+ li(g){jointKit(g);liStove(g,false)},
+ liG(g){jointKit(g);liStove(g,true);const G=new T.Group();g.add(G);griddle(G);G.position.y=-.12},
+ grid(g){griddle(g)},
  deep(g){basket(g,125,11)},
  shallow(g){basket(g,40,4)},
  board(g){const w=229,d=356,t=19,y=6;for(const s of[-1,1])add(g,sheet(outline(w/2-.3,d,1.5),t,.8),birch,s*w/4,y,0);
@@ -755,6 +818,7 @@ function buildFrame(key){
  if(built==key)return;built=key;for(const g of[shell,feet])if(g){g.parent.remove(g);g.traverse(m=>m.geometry?.dispose())}
  shell=new T.Group();top.add(shell);feet=new T.Group();scene.add(feet);legs=[];
  const {w,d,h,slots}=FRAMES[key],col=key.startsWith('col'),kit=!!FRAMES[key].kit,LX=slots*UNIT/2,HX=LX-LEGIN,o=180,e=d/2,LZ=(o+e)/2,E=LX+(col?6:0),L=2*E,u=w/2-E,Z=e-(col?4.5:6.5),q=shell;
+ if(FRAMES[key].solo){shown='';return key=='slim'?slim(q,feet):entry(q,feet)}
  // extruded rail: flat top, slot along the outer edge, ledge on the inner edge
  const c=new T.Shape([[o,-.6],[o+.6,0],[e-2,0],[e,-2],[e,-8],[e-5,-8],[e-5,-13],[e,-13],[e,-h+1],[e-1,-h],[o-11,-h],[o-11,-13.5],[o-7,-13.5],[o-6.5,-14.3],[o-5.5,-14.3],[o-5,-13.5],[o,-13.5]].map(([z,y])=>new T.Vector2(-z*k,y*k)));
  const rail=new T.ExtrudeGeometry(c,{depth:L*k,bevelEnabled:false});rail.translate(0,0,-L*k/2);rail.rotateY(Math.PI/2);
@@ -790,6 +854,25 @@ function buildFrame(key){
   if(kit){ // folded steel carrier under each end of the frame, held to it by knurled screws in the hook pockets
    add(G,rbox(1.6,29,510,.6),satin,u+1.2,-13,0);add(G,box(40,1.4,506),satin,u-19,-28,0);for(const z of[-1,1]){add(G,rbox(38,29,1.6,.6),satin,u-18,-13,z*255);knurl(G,u-15,-.8,z*150,9,6);add(G,cyl(3,3,16,16),bright,u+9,-14,z*131).rotation.z=Math.PI/2;knurl(G,u+40,-14,z*131,7,5,1)}}}
  if(kit)kitchen(feet);shown=''}
+// ---------- Entry IGT and IGT Slim: whole tables with folding legs. Legs are measured from the floor, tops from the table top ----------
+function entry(q,g){const w=833,o=180,e=220,L=w-4,F=400;
+ const c=new T.Shape([[o,-.6],[o+.6,0],[e-1.5,0],[e,-1.5],[e,-7],[e-4,-7],[e-4,-13],[e,-13],[e,-17],[e-2,-18],[e-2,-40],[e-5,-40],[e-5,-18],[o-10,-18],[o-10,-13.5],[o,-13.5]].map(([z,y])=>new T.Vector2(-z*k,y*k)));
+ const rail=new T.ExtrudeGeometry(c,{depth:L*k,bevelEnabled:false});rail.translate(0,0,-L*k/2);rail.rotateY(Math.PI/2);
+ for(const s of[1,-1]){const m=add(q,rail,alu);if(s<0)m.rotation.y=Math.PI;add(q,box(L,5,1),dark,0,-10,s*(e-3.6));
+  for(const x of[-368,-290,290,368])add(q,lathe([[0,2],[2.6,1.7],[4.6,.6],[5,0]],20),bright,x,-29,s*(e-2)).rotation.x=s*Math.PI/2}
+ for(const x of[-1,1]){const p=outline(41,436,3);for(const z of[-1,1])p.holes.push(hole(3.4,x*2,z*150));add(q,sheet(p,1.6,.4),alu,x*(w/2-21),1.4,0);add(q,box(38,1,432),dark,x*(w/2-22),-3,0);add(q,box(2,6,356),nylon,x*(375+.8),-3,0);
+  const n=new T.Shape([[-219,0],[219,0],[219,-34],[210,-40],[178,-40],[166,-24],[-166,-24],[-178,-40],[-210,-40],[-219,-34]].map(v=>new T.Vector2(...v)));add(q,side(n,2),alu,x*(w/2-1),1,0);
+  for(const z of[-1,1])for(const[a,b]of[[206,-12],[206,-26],[192,-19]])add(q,lathe([[0,1.6],[2.4,1.3],[4,.5],[4.3,0]],18),bright,x*w/2,b,z*a).rotation.z=-x*Math.PI/2;
+  // leg: one flat bar bent into a loop, with a locking brace on each side
+  wire(g,[[x*362,F-24,200],[x*374,220,196],[x*379,130,190],[x*386,62,204],[x*389,20,192],[x*389,20,120],[x*389,30,0],[x*389,20,-120],[x*389,20,-192],[x*386,62,-204],[x*379,130,-190],[x*374,220,-196],[x*362,F-24,-200]],7,satin,34,260);
+  for(const z of[-1,1]){const A=new T.Vector3(x*290,F-29,z*207),B=new T.Vector3(x*366,F-58,z*207),D=A.distanceTo(B),m=add(g,rbox(D+12,13,3,1.2),satin,(A.x+B.x)/2,(A.y+B.y)/2,z*207);m.rotation.z=Math.atan2(B.y-A.y,B.x-A.x);add(g,cyl(4.5,4.5,9,18),bright,B.x,B.y,z*208).rotation.x=Math.PI/2;
+   add(g,rbox(20,30,30,4),nylon,x*389,27,z*196);add(g,cyl(10,10,11,24),nylon,x*389,5.5,z*200)}}}
+function slim(q,g){const w=940,F=400;
+ for(const x of[-1,1]){add(q,rbox(41,30,403,2.5),teakD,x*(w/2-20.5),-11,0);add(q,rbox(3,26,396,.8),satin,x*(w/2-43),-15,0);
+  for(const z of[-1,1]){add(q,cyl(5.2,5.2,.6,24),dark,x*(w/2-20.5),4.1,z*160);add(q,lathe([[0,1],[2.6,.8],[3.8,0]],18),bright,x*(w/2-20.5),4.2,z*160);add(q,rbox(34,20,20,2),satin,x*(w/2-30),-33,z*184);add(q,cyl(7,7,16,20),nylon,x*(w/2-22),-36,z*184).rotation.x=Math.PI/2}
+  wire(g,[[x*424,F-37,184],[x*456,F-37,184],[x*484,26,193],[x*486,7,176],[x*462,6,124],[x*462,6,-124],[x*486,7,-176],[x*484,26,-193],[x*456,F-37,-184],[x*424,F-37,-184]],5.5,blackM,13,240)}
+ for(const s of[-1,1])for(const z of[177,195])add(q,cyl(4.6,4.6,w-82,20),bright,0,-18,s*z).rotation.z=Math.PI/2}
+const blackM=M(0x131415,.4,.4);
 const knurl=(g,x,y,z,r,h,side)=>{const m=add(g,sheet(new T.Shape(Array.from({length:72},(_,n)=>{const a=n/72*Math.PI*2,R=n%2?r:r*.93;return new T.Vector2(Math.cos(a)*R,Math.sin(a)*R)})),h,.4),bright,x,y+(side?0:h),z);if(side)m.rotation.z=-Math.PI/2;return m};
 // ---------- the stainless kitchen: heights here are measured from the floor ----------
 let racks=null,bars=[],shown='';
@@ -823,7 +906,7 @@ const anod=M(0x24282a,.75,.45);
 const hits=[];
 const rowY=r=>r=='top'||!isRack(S.hang)?0:-SLOTY[r=='up'?S.hang.pu:S.hang.pl]*k, LIFT=.045; // heights of each row, and of a tray resting on a mesh tray
 const groupOf=id=>{let g=ids.get(id);if(!g){g=new T.Group();g.userData={id,l:new T.Vector3(),row:null};const kd=kind(id),P=PARTS[kd];make[kd](g);
-  const b=TABLE[kd]||kd=='adjust'?[]:TTAHIT[kd]?TTAHIT[kd]:P.tall?[[P.u*2.5-.02,P.tall,3.58,0,P.tall/2-.1,0]]:kd=='deep'||kd=='box'?[[P.u*2.5-.02,1.33,3.5,0,-.6,0]]:kd=='rack'?[...[-1,1].flatMap(q=>[[.35,4.4,3.7,q*2.5,-2.3,0],[5.1,.34,.24,0,-.08,q*1.8,'up'],[5.1,.34,.24,0,-.08,q*1.8,'low']])]:P.edge?[kd=='paper'?[3.3,1.3,1.6,0,-.8,.85]:kd=='hanger'?[3.5,.34,1.75,0,-.1,.85]:[P.edge*k,.3,2.25,0,-.08,1.12]]:kd=='shelf'?[[5.1,.2,3.5,0,-2.36,0],...[-1,1].map(q=>[.2,2.3,3.5,q*2.45,-1.2,0])]:[[P.u*2.5-.02,.16,3.58,0,-.02,0]];
+  const b=TABLE[kd]||kd=='adjust'||kd=='grid'?[]:TTAHIT[kd]?TTAHIT[kd]:P.tall?[[P.u*2.5-.02,P.tall,3.58,0,P.tall/2-.1,0]]:kd=='deep'||kd=='box'?[[P.u*2.5-.02,1.33,3.5,0,-.6,0]]:kd=='rack'?[...[-1,1].flatMap(q=>[[.35,4.4,3.7,q*2.5,-2.3,0],[5.1,.34,.24,0,-.08,q*1.8,'up'],[5.1,.34,.24,0,-.08,q*1.8,'low']])]:P.edge?[kd=='paper'?[3.3,1.3,1.6,0,-.8,.85]:kd=='hanger'?[3.5,.34,1.75,0,-.1,.85]:[P.edge*k,.3,2.25,0,-.08,1.12]]:kd=='shelf'?[[5.1,.2,3.5,0,-2.36,0],...[-1,1].map(q=>[.2,2.3,3.5,q*2.45,-1.2,0])]:[[P.u*2.5-.02,.16,3.58,0,-.02,0]];
   for(const[w,h,d,x,y,z,lv]of b){const hit=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({visible:false}));hit.position.set(x,y,z);hit.userData={g,lv};(lv?g.userData.lv[lv]:g).add(hit);hits.push(hit)}
   if(kd=='side'||kd=='cup')for(const u of kd=='side'?[.5,-.68]:[0]){const h=new T.Mesh(new T.CylinderGeometry(kd=='side'?1:.63,kd=='side'?1:.63,.16,24),new T.MeshBasicMaterial({visible:false}));h.position.set(0,u,kd=='side'?-.55:-.9);h.userData={g,up:kd=='side'?u>0:null};g.userData.arm.add(h);hits.push(h)}
   g.visible=false;top.add(g);ids.set(id,g)}return g};
@@ -837,7 +920,7 @@ const showNoGo=on=>{const z=on?blocked(S):[];noGo.forEach((m,i)=>{m.visible=!!z[
 // small pictures for the tray, rendered from the same models
 {const sc=new T.Scene();sc.environment=scene.environment;const l=new T.DirectionalLight(0xfff1dc,2);l.position.set(-6,14,9);sc.add(l);const c=new T.PerspectiveCamera(24,1.6,.1,100),dir=new T.Vector3(-.75,.8,1).normalize();
  R.setPixelRatio(1);R.setSize(224,140,false);R.toneMappingExposure=.95;
- for(const kd in PARTS){const V0=PARTS[kd].view,g=groupOf(kd+'1'),hide=gas.filter(f=>f.visible);hide.forEach(f=>f.visible=false);g.visible=true;sc.add(g);g.position.set(0,0,-(V0?.[2]||0));
+ for(const kd in PARTS){if(PARTS[kd].twin)continue;const V0=PARTS[kd].view,g=groupOf(kd+'1'),hide=gas.filter(f=>f.visible);hide.forEach(f=>f.visible=false);g.visible=true;sc.add(g);g.position.set(0,0,-(V0?.[2]||0));
   const V=PARTS[kd].view,rad=V?V[1]:Math.hypot(PARTS[kd].u*1.25,1.79,PARTS[kd].tall?.9:0),y=V?V[0]:PARTS[kd].tall?.7:-.3;c.position.copy(dir).multiplyScalar(rad/Math.sin(12*Math.PI/180)*.8);c.position.y+=y;c.lookAt(0,y,0);
   R.render(sc,c);const im=new Image();im.alt='';im.draggable=false;im.src=R.domElement.toDataURL();$('t-'+kd).firstChild.replaceWith(im);
   hide.forEach(f=>f.visible=true);g.visible=false;top.add(g)}
@@ -945,7 +1028,7 @@ function move(e){const on=inside_(e);if(on)cast_(e);const g=drag.g,F=FRAMES[S.f]
       if(s){sx=layout(fit)[drag.id]*k;g.position.x=c+lx}
       else{ // a canister would land on something that has nowhere to go: leave the build as it was
         spot.visible=false;g.position.x=c+lx;g.position.z=0;drag.y=.5;drag.out=drag.fresh;show(drag.fresh?b:drag.before);return say(NOFUEL+' Move what\'s on the front first.')}}
-    if(s){g.position.z=0;drag.y=sy+(t.r=='top'?.4:.22);spot.visible=true;spot.position.set(c+sx,sy+.04,0);spot.scale.x=u*2.5}}
+    if(s){g.position.z=0;drag.y=sy+(t.r=='top'?.4:.22);spot.visible=true;spot.position.set(c+sx*(t.r=='top'?FRAMES[S.f].wide||1:1),sy+.04,0);spot.scale.x=u*2.5}}
   drag.out=!s;
   if(s)show(s);else{show(b);spot.visible=false;const p=level(H);if(p&&p.distanceTo(cam.position)<60){g.position.x=p.x-drag.off;g.position.z=p.z}drag.y=.4;if(!drag.fresh)say('Let go to remove this part')}}
 function end(cancel){if(!drag)return;const{id,before,out,hang,lv}=drag;let s=cancel?before:S;if(!cancel&&out)s=take(S,id);drag=null;showNoGo(false);C.enabled=true;el.style.cursor='';spot.visible=false;need=true;
@@ -955,7 +1038,7 @@ el.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;cast_(e);
   if(drag.stand){const e=drag.before.tta.find(q=>q.id==id);drag.was=e||{...stand(id),up:false};const[x,z]=e?railAt(e):[g.position.x,g.position.z];Object.assign(drag,{gx:ha.x-x,gy:ha.y-H,goz:ha.z-z,gz:ha.z})}if(ph.lv)Object.assign(drag,{lv:ph.lv,sx:e.clientX,sy:e.clientY,out:false})});
 el.addEventListener('pointermove',e=>{if(drag)move(e);else if(e.pointerType=='mouse'&&!e.buttons){cast_(e);{const q=pickHit();el.style.cursor=q?.lv?'ns-resize':q?'grab':'move'}}});
 el.addEventListener('pointerup',()=>end());el.addEventListener('pointercancel',()=>end(true));
-startTrayDrag={begin:kd=>{if(PARTS[kd].adj||!canAdd(S,kd)){addPart(kd);return false}begin(newId(parts(S),kd),0,true);return true},move,end};
+startTrayDrag={begin:kd=>{if(PARTS[kd].adj||PARTS[kd].grid||!canAdd(S,kd)){addPart(kd);return false}begin(newId(parts(S),kd),0,true);return true},move,end};
 
 const ZMIN=.5,ZMAX=8,home=new T.Vector3();let fitD=30,goal=null;
 const C=new OrbitControls(cam,el);C.enablePan=false;C.maxPolarAngle=Math.PI*.53;C.minDistance=4;C.maxDistance=110;C.zoomToCursor=true;C.addEventListener('change',()=>need=true);C.addEventListener('start',()=>{view=null;goal=null});
@@ -1001,7 +1084,7 @@ function tick(){const e=still.matches?1:.2,to=(a,b)=>{const d=b-a;if(Math.abs(d)
   if(drag?.g.visible)drag.g.position.y=to(drag.g.position.y,drag.y);
   if(hg&&hg!==drag?.g)place(hg,'hang',hangX(S)*k,0,Z);
   if(hg?.userData.lv)for(const v of['up','low']){const L=hg.userData.lv[v],q=L.position,on=!!S.hang[v];if(L.visible!=on){L.visible=on;q.y=rowY(v);need=true}q.y=to(q.y,rowY(v))}
-  for(const r of rowsOf(S)){const o=row(S,r),pos=layout(o);for(const id of o){const g=ids.get(id);if(g&&g!==drag?.g)place(g,r,pos[id]*k,rowY(r),r=='top'?Z:hg.position)}}
+  for(const r of rowsOf(S)){const o=row(S,r),pos=layout(o);for(const id of o){const g=ids.get(id);if(g&&PARTS[kind(id)].tall&&kind(id).startsWith('li'))g.traverse(o=>{if(o.name=='li-leg')o.scale.y=S.h<340?.83:1});if(g&&g!==drag?.g)place(g,r,pos[id]*k*(r=='top'?FRAMES[S.f].wide||1:1),rowY(r),r=='top'?Z:hg.position)}}
   if(FRAMES[S.f].kit)bars.forEach((b,i)=>{const e=S.edge.find(q=>isTable(q.id)&&q.side==(i?'right':'left'));b.visible=!!e;if(e)b.position.y=H-drop(S,e)*k});
   for(const e of S.edge)if(isTable(e.id)){const dy=drop(S,e)*k,rail=e.side=='front'||e.side=='back';let b=undefined;const G=ids.get(e.id),own=drag?.g===G;
     placeRow(e,b,(id,x,z,t)=>{const g=ids.get(id);if(!g)return;const first=id==e.id;if(g!==drag?.g)place(g,'t'+e.side,x,-dy,Z,z,t);fitTable(g,Math.max(.6,H+g.position.y),first&&!onBar(S,e)?dy:0,first&&rail)})}
