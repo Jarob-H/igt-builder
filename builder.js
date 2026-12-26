@@ -909,7 +909,8 @@ el.addEventListener('pointermove',e=>{if(drag)move(e);else if(e.pointerType=='mo
 el.addEventListener('pointerup',()=>end());el.addEventListener('pointercancel',()=>end(true));
 startTrayDrag={begin:kd=>{if(PARTS[kd].adj||!canAdd(S,kd)){addPart(kd);return false}begin(newId(parts(S),kd),0,true);return true},move,end};
 
-const C=new OrbitControls(cam,el);C.enablePan=false;C.maxPolarAngle=Math.PI*.53;C.minDistance=4;C.maxDistance=110;C.zoomToCursor=true;C.addEventListener('change',()=>need=true);C.addEventListener('start',()=>view=null);
+const ZMIN=.5,ZMAX=8,home=new T.Vector3();let fitD=30,goal=null;
+const C=new OrbitControls(cam,el);C.enablePan=false;C.maxPolarAngle=Math.PI*.53;C.minDistance=4;C.maxDistance=110;C.zoomToCursor=true;C.addEventListener('change',()=>need=true);C.addEventListener('start',()=>{view=null;goal=null});
 const DIR={v3:[-.62,.62,1],vt:[0,1,.0001],vf:[0,.1,1],vc:[-.45,1.05,1]};
 const RISE={lantern:7.6,uframe:4,screen:2.3,side:1}, rise=()=>Math.max(0,...S.tta.map(e=>RISE[kind(e.id)]));
 const span=()=>S.edge.filter(e=>isTable(e.id)).flatMap(e=>rowAt(S,e).flatMap(q=>hull(q,1).map(([x,z])=>[x*k,z*k])));
@@ -927,8 +928,19 @@ function frameView(v){const h=S.h*k,F=FRAMES[S.f],tv=Math.tan(cam.fov*Math.PI/36
    for(const x of[-1,1])for(const y of[0,h])for(const z of[S.edge.some(e=>e.side=='back'&&!isTable(e.id))?-4.6:-2.6,S.edge.some(e=>e.side=='front'&&!isTable(e.id))?4.6:2.6])fit(x*(F.w/2*k+(S.edge.some(e=>!isTable(e.id)&&e.side==(x>0?'right':'left'))?1.7:0)),y,z);
    for(const[x,z]of span())for(const y of[0,h])fit(x,y,z);
    for(const e of S.tta){const[x,z]=railAt(e),w=Math.max(...PARTS[kind(e.id)].at)*k+(kind(e.id)=='lantern'?1.2:.6);for(const q of[-w,w])fit(x+q,h+RISE[kind(e.id)],z)}
-   cam.position.copy(t).addScaledVector(d,D)}
-  C.target.copy(t);C.update();view=v;need=true}
+   cam.position.copy(t).addScaledVector(d,D);fitD=D;home.copy(t);C.minDistance=D/ZMAX;C.maxDistance=D/ZMIN}
+  C.target.copy(t);C.update();view=v;goal=null;need=true}
+// ---------- zoom: 1 is the whole table in view ----------
+const zoomNow=()=>fitD/cam.position.distanceTo(C.target);
+function zoomTo(z){z=Math.max(ZMIN,Math.min(ZMAX,z));const a=Math.log(zoomNow()),b=Math.log(z),d=cam.position.clone().sub(C.target).normalize(),g=ids.get(sel);
+  // zooming in closes in on the selected part, or the table top, zooming out drifts back to the middle of the table
+  if(b>a&&(g?.visible||C.target.distanceTo(home)<.01+S.h*k)){const m=Math.log(3),to=g?.visible?new T.Box3().setFromObject(g).getCenter(new T.Vector3()):C.target.clone().setY(H);C.target.lerp(to,m>a?Math.min(1,(b-a)/(m-a)):1)}
+  else if(b<a)C.target.lerp(home,a>0?Math.min(1,(a-b)/a):1);
+  cam.position.copy(C.target).addScaledVector(d,fitD/z);view=null;C.update();need=true}
+const zAt=v=>ZMIN*(ZMAX/ZMIN)**(v/1000), zPos=z=>Math.log(z/ZMIN)/Math.log(ZMAX/ZMIN)*1000;
+const zStep=f=>{goal=Math.max(ZMIN,Math.min(ZMAX,(goal||zoomNow())*f));need=true};
+$('zi').onclick=()=>zStep(1.3);$('zo').onclick=()=>zStep(1/1.3);$('zp').onclick=()=>zStep(1/(goal||zoomNow()));$('zs').oninput=e=>{goal=null;zoomTo(zAt(+e.target.value))};
+let zWas=0;const zShow=()=>{const z=zoomNow();if(Math.abs(z-zWas)<.002)return;zWas=z;const t=Math.round(z*100)+'%';$('zs').value=zPos(z);$('zs').setAttribute('aria-valuetext',t);$('zp').textContent=t;$('zo').disabled=z<=ZMIN*1.004;$('zi').disabled=z>=ZMAX*.996};
 for(const v in DIR)$(v).onclick=()=>frameView(v);
 new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();if(view)frameView(view);need=true}).observe(stage);
 
@@ -941,6 +953,7 @@ sync=()=>{buildFrame(S.f);const live=new Set(parts(S));for(const id of live)grou
 sync();
 const still=matchMedia('(prefers-reduced-motion:reduce)');
 function tick(){const e=still.matches?1:.2,to=(a,b)=>{const d=b-a;if(Math.abs(d)<.001)return b;need=true;return a+d*e};
+  if(goal){const z=zoomNow(),q=Math.log(goal/z);zoomTo(Math.abs(q)<.01||still.matches?goal:z*Math.exp(q*.22));if(Math.abs(q)<.01||still.matches)goal=null}
   H=to(H,S.h*k);lift=to(lift,S.lids?1:0);
   const hg=S.hang&&ids.get(S.hang.id), Z=new T.Vector3(), place=(g,r,x,y,base,z=0,turn=0)=>{g.rotation.y=turn;const l=g.userData.l;if(g.userData.row===null)l.set(x,y+(r=='hang'?-.5:.6),z);else if(g.userData.row!=r)l.copy(g.position).sub(base);g.userData.row=r;l.set(to(l.x,x),to(l.y,y),to(l.z,z));g.position.copy(base).add(l)};
   if(drag?.g.visible)drag.g.position.y=to(drag.g.position.y,drag.y);
@@ -959,7 +972,7 @@ function tick(){const e=still.matches?1:.2,to=(a,b)=>{const d=b-a;if(Math.abs(d)
   for(const[m,t]of Object.entries(S.cov)){const g=ids.get(t),b=ids.get(m);if(g&&b&&g!==drag?.g)place(g,'on'+m,0,LIFT,b.position)}
   if(need){need=false;top.position.y=H;for(const l of legs){l.scale.y=H-.51;l.position.y=(H-.51)/2+.27}
    for(const l of lids){l.position.set(0,lift*1.15,-lift*.55);l.rotation.x=lift*.5;l.userData.shade.visible=lift<.03}
-   R.render(scene,cam)}
+   R.render(scene,cam);zShow()}
   requestAnimationFrame(tick)}
 view='v3';tick();
 }
