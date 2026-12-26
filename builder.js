@@ -133,7 +133,7 @@ function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0]+)-(0|([a-z])(\
 let S={...EMPTY}, sel=null, past=[], sync=()=>{}, flash=0;
 const $=i=>document.getElementById(i), usd=n=>'$'+n.toFixed(2), un=u=>u==.5?'Half unit':u+(u==1?' unit':' units');
 const open_=()=>FRAMES[S.f].slots-used(S.order);
-const say=(t,ms=3200)=>{clearTimeout(flash);const h=$('hint');h.innerHTML='';const b=document.createElement(t?'b':'span');b.textContent=t||(parts(S).length?'Drag parts to rearrange them, or off the table to remove them. Drag the background to turn.':'Drag a part from the tray onto the frame, or tap one to add it.');h.append(b);if(t)flash=setTimeout(()=>say(),ms)};
+const say=(t,ms=3200)=>{clearTimeout(flash);const h=$('hint');h.innerHTML='';const b=document.createElement(t?'b':'span');b.textContent=t||(parts(S).length?'Drag a part to move it or pull it off, or the background to turn.':'Drag a part from the menu onto the frame, or tap one to add it.');h.append(b);if(t)flash=setTimeout(()=>say(),ms)};
 function lines(){const n={},L=LEGS[S.h],F=FRAMES[S.f];for(const id of parts(S))n[kind(id)]=(n[kind(id)]||0)+1;
   const fr=F.price?[[F.name,F.price,F.url],[`IGT ${L[0]} Height ${S.h}mm Leg Set × 2`,L[1]*2,L[2]]]:[[`IGT 4 Unit ${L[0]} Set (frame and four legs)`,...SETS[S.h]]];
   return[...fr,...Object.entries(n).map(([k,c])=>[PARTS[k].name+(c>1?` × ${c}`:''),PARTS[k].price==null?null:PARTS[k].price*c,PARTS[k].url])]}
@@ -148,7 +148,7 @@ function rowHtml(r){const o=row(S,r);let h='',run=0;const end=()=>{if(run)h+=`<l
     else if(isMesh(id))h+=`<li class="on" data-id="${id}"><button class="put" data-a="cover">Put a steel tray on top, ${usd(PARTS.tray.price)}</button></li>`});end();return h}
 function panel(){
   const o=S.order, left=open_(), F=FRAMES[S.f], H=S.hang, all=parts(S);
-  $('fill').textContent=left==F.slots?`Empty frame with ${F.slots} units of space.`:left?`${F.slots-left} of ${F.slots} units filled.`:`All ${F.slots} units filled.`;
+  $('fill').textContent=left==F.slots?'Empty':left?`${F.slots-left} of ${F.slots} units`:'Full';
   $('frames').innerHTML=Object.entries(FRAMES).map(([k,f])=>`<button id="f-${k}" data-f="${k}" aria-pressed="${S.f==k}" ${used(o)>f.slots||(H&&f.slots<3)||!inFrame(S,k)?`disabled title="Remove parts first"`:''}>${f.label}<span>${f.sub}</span></button>`).join('');
   $('legs').innerHTML=Object.entries(LEGS).map(([h,s])=>`<button id="h${h}" data-h="${h}" aria-pressed="${S.h==h}" ${H&&h<PARTS[kind(H.id)].minLeg?`disabled title="Too short for the hanging rack"`:''}>${h}<span>${s[0]}</span></button>`).join('');
   $('order').innerHTML=rowHtml('top');
@@ -165,7 +165,8 @@ function panel(){
   $('lids').hidden=!has('box');$('lit').hidden=$('gas').hidden=!has('burner','dbl');$('optbox').hidden=!has('box','burner','dbl');
   for(const k of['lids','lit','gas'])$(k).setAttribute('aria-pressed',S[k]);
   $('undo').disabled=!past.length;$('clear').disabled=$('share').disabled=!all.length;
-  for(const b of $('tray').children)b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k));
+  for(const b of tiles){const n=all.filter(i=>kind(i)==b.dataset.k).length;b.lastChild.textContent=n||'';b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k))}
+  $('framenow').textContent=`${F.label}, ${F.sub.toLowerCase()}`;$('legsnow').textContent=`${S.h} mm, ${LEGS[S.h][0].toLowerCase()}`;
 }
 // once a shared build is changed it is yours, so the link leaves the address bar
 const save=()=>{if(!window.claude&&location.search)history.replaceState(null,'',location.pathname);window.claude?.hot?.snapshot?.(()=>S);try{localStorage.setItem('igt-build-v2',JSON.stringify(S))}catch{}};
@@ -188,7 +189,9 @@ function remove(id){sel=null;const t=S.cov[id],r=rowOf(S,id);
   if(t&&r){const o=row(S,r).map(i=>i==id?t:i);return set(prune(withRow(S,r,o)))} // the tray drops into the slot
   set(prune(take(S,id)))}
 
-$('tray').innerHTML=Object.entries(PARTS).map(([k,p])=>`<button id="t-${k}" data-k="${k}"><i></i><span>${p.name}</span><small>${p.edge?'On the edge':p.hang?'Under frame':un(p.u)}, ${p.price==null?'no US price':usd(p.price)}</small></button>`).join('');
+const CATS={stoves:['burner','grill','dbl','bbq'],surfaces:['bamboo','bambooW','tray','trayH','board','extL','extS'],accessories:['box','deep','shallow','rack','shelf','hanger','paper']};
+for(const c in CATS)$('c-'+c).lastElementChild.innerHTML=CATS[c].map(k=>{const p=PARTS[k];return`<button id="t-${k}" data-k="${k}"><i></i><span>${p.name}</span><small>${p.edge?'On the edge':p.hang?'Under frame':un(p.u)}, ${p.price==null?'no US price':usd(p.price)}</small><b></b></button>`}).join('');
+const tiles=[...document.querySelectorAll('.tiles button')];
 $('frames').onclick=e=>{const f=e.target.closest('button')?.dataset.f;if(!f||f==S.f)return;const n=inFrame(S,f);if(!n)return;const hang=S.hang&&{...S.hang,hx:Math.min(S.hang.hx,Math.max(0,maxHx(f)))};set({f,order:n.order,hang,edge:n.edge});$('f-'+f).focus()};
 $('legs').onclick=e=>{const b=e.target.closest('button');if(b){set({h:+b.dataset.h});$('h'+S.h).focus()}};
 for(const list of[$('order'),$('under'),$('edge')])list.onclick=e=>{const L=e.target.closest('button[data-lv]');if(L){const v=L.dataset.lv,d=+L.dataset.d,q=v=='up'?'pu':'pl';set({hang:toSlot(S.hang,v,S.hang[q]+d)});const n=x=>list.querySelector(`[data-lv="${v}"][data-d="${x}"]:enabled`);(n(d)||n(-d))?.focus();return}
@@ -584,13 +587,17 @@ view='v3';tick();
 }
 
 // tray: tap adds a part, dragging carries it onto the frame
-{let t=null,skip=false;const tr=$('tray');
- tr.addEventListener('pointerdown',e=>{const b=e.target.closest('button');skip=false;if(b&&!e.button&&e.isPrimary)t={b,x:e.clientX,y:e.clientY,go:false}});
+{let t=null,skip=false,hold=0;const tr=$('menu');
+ const lift=e=>{skip=true;clearTimeout(hold);if(!startTrayDrag||!startTrayDrag.begin(t.b.dataset.k)){t=null;return false}t.go=true;try{t.b.setPointerCapture(e.pointerId)}catch{}return true};
+ tr.addEventListener('pointerdown',e=>{const b=e.target.closest('.tiles button');skip=false;if(!b||e.button||!e.isPrimary)return;t={b,x:e.clientX,y:e.clientY,go:false};
+  // on a touch screen an up or down swipe scrolls the menu, so hold a part for a moment to pick it up
+  if(e.pointerType=='touch')hold=setTimeout(()=>{if(t&&!t.go&&lift(e)){navigator.vibrate?.(15);startTrayDrag.move(e)}},280)});
  addEventListener('pointermove',e=>{if(!t)return;const dx=e.clientX-t.x,dy=e.clientY-t.y;
-  if(!t.go){if(e.pointerType=='touch'?Math.abs(dy)<10||Math.abs(dy)<Math.abs(dx):Math.hypot(dx,dy)<6)return;skip=true;if(!startTrayDrag||!startTrayDrag.begin(t.b.dataset.k)){t=null;return}t.go=true;try{t.b.setPointerCapture(e.pointerId)}catch{}}
+  if(!t.go){if(e.pointerType=='touch'?Math.abs(dx)<12||Math.abs(dx)<Math.abs(dy):Math.hypot(dx,dy)<6){if(Math.hypot(dx,dy)>10)clearTimeout(hold);return}if(!lift(e))return}
   startTrayDrag.move(e)});
- const up=c=>()=>{if(t?.go){startTrayDrag.end(c);setTimeout(()=>skip=false)}t=null};addEventListener('pointerup',up());addEventListener('pointercancel',up(true));
- tr.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!skip)addPart(b.dataset.k);skip=false});tr.addEventListener('dragstart',e=>e.preventDefault())}
+ tr.addEventListener('touchmove',e=>{if(t?.go)e.preventDefault()},{passive:false});tr.addEventListener('contextmenu',e=>{if(e.target.closest('.tiles button'))e.preventDefault()});
+ const up=c=>()=>{clearTimeout(hold);if(t?.go){startTrayDrag.end(c);setTimeout(()=>skip=false)}t=null};addEventListener('pointerup',up());addEventListener('pointercancel',up(true));
+ tr.addEventListener('click',e=>{const b=e.target.closest('.tiles button');if(b&&!skip)addPart(b.dataset.k);skip=false});tr.addEventListener('dragstart',e=>e.preventDefault())}
 
 const boot=d=>{let s=d;if(!s?.order)try{s=JSON.parse(localStorage.getItem('igt-build-v2'))}catch{}
   const[b,t]=openLink(clean(s||{}));S=b;panel();say();try{start3d()}catch(e){console.error(e);const m=$('msg');if(m)m.textContent='This browser could not start the 3D view. The parts list still works.'}if(t)say(t,9000)};

@@ -7,29 +7,32 @@
 <meta property="og:image" content="https://jarob-h.github.io/igt-builder/preview.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="style.css?e4f7ff97">
+<link rel="stylesheet" href="style.css?f4bb7d4a">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <script>try{const t=localStorage.getItem('igt-theme');if(t)document.documentElement.dataset.theme=t}catch{}</script></head><body>
 <main><div id="stage"><p id="msg">Loading the 3D view</p>
 <div class="bar" id="views"><button id="v3">3D</button><button id="vt">Top</button><button id="vf">Front</button><button id="vc">Zoom</button></div>
 <div class="bar" id="acts"><button id="undo" disabled>Undo</button><button id="clear">Clear</button></div>
 <div id="shared" hidden><span>Viewing a shared build</span><button id="back">Back to my build</button></div>
-<p id="hint" role="status"></p></div>
-<div id="tray" aria-label="Parts tray"></div></main>
+<p id="hint" role="status"></p></div></main>
 <aside>
-<header><h1>IGT builder</h1><button id="dark" role="switch" aria-checked="false">Dark mode<i></i></button></header><p id="fill"></p>
-<button id="share">Share this build</button><div id="linkbox" hidden><label for="link">Copy this link</label><input id="link" readonly></div>
-<h2>Frame</h2><div id="frames"></div>
-<h2>Leg height</h2><div id="legs"></div>
-<h2>Left to right</h2><ul id="order"></ul>
-<section id="underbox" hidden><h2>Under the table</h2><ul id="under"></ul></section>
-<section id="edgebox" hidden><h2>On the edge</h2><ul id="edge"></ul></section>
-<p id="warn" hidden>The Double Burner Stove's fuel canisters hit the hanging part. Slide one of them over.</p>
-<p id="warn2" hidden>Something deep on the upper level touches the part below it. Put an empty slot between the two levels, or move one part over.</p>
-<section id="optbox"><h2>Options</h2><div id="opts"><button id="lids">Lift the box lids</button><button id="lit">Light the burners</button><button id="gas">Show the fuel canisters</button></div></section>
-<h2>Parts</h2><table><tbody id="parts"></tbody><tfoot><tr><td>Total</td><td id="total"></td></tr></tfoot></table>
-<button id="copy">Copy parts list</button>
+<header><h1>IGT builder</h1><button id="dark" role="switch" aria-checked="false">Dark mode<i></i></button></header>
+<div id="menu">
+<details id="c-frame" open><summary>Frame<small id="framenow"></small></summary><div class="in"><div id="frames"></div></div></details>
+<details id="c-legs" open><summary>Legs<small id="legsnow"></small></summary><div class="in"><div id="legs"></div></div></details>
+<details id="c-stoves" open><summary>Stoves</summary><div class="in tiles"></div></details>
+<details id="c-surfaces"><summary>Surfaces</summary><div class="in tiles"></div></details>
+<details id="c-accessories"><summary>Accessories</summary><div class="in tiles"></div></details>
+<details id="c-tta"><summary>TTA<small>Coming soon</small></summary><div class="in"><p>Table Top Architecture parts will go here.</p></div></details>
+<details id="c-build"><summary>Your build<small id="fill"></small></summary><div class="in"><h3>Left to right</h3><ul id="order"></ul>
+<section id="underbox" hidden><h3>Under the table</h3><ul id="under"></ul></section>
+<section id="edgebox" hidden><h3>On the edge</h3><ul id="edge"></ul></section>
+<section id="optbox"><h3>Options</h3><div id="opts"><button id="lids">Lift the box lids</button><button id="lit">Light the burners</button><button id="gas">Show the fuel canisters</button></div></section></div></details>
+<details id="c-prices"><summary>Price list</summary><div class="in"><table><tbody id="parts"></tbody></table><button id="copy">Copy parts list</button></div></details>
 <p id="note">Prices from Snow Peak's US store on December 25, 2026, before tax and shipping. The paper towel holder is sold by Kōrogi. Overall sizes follow published specs, and smaller details are estimated from product photos. Fuel canisters are sold separately and not in the total. Unofficial, not affiliated with Snow Peak.</p>
+</div>
+<div id="foot"><p id="warn" hidden>The Double Burner Stove's fuel canisters hit the hanging part. Slide one of them over.</p><p id="warn2" hidden>Something deep on the upper level touches the part below it. Put an empty slot between the two levels, or move one part over.</p><div id="sum"><div><small>Total</small><span id="total"></span></div><button id="share">Share this build</button></div>
+<div id="linkbox" hidden><label for="link">Copy this link</label><input id="link" readonly></div></div>
 </aside>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
-<script type="module" src="builder.js?22660ad2"></script></body></html>
+<script type="module" src="builder.js?06d674d8"></script></body></html>
