@@ -207,6 +207,12 @@ $('undo').onclick=()=>{if(past.length){S=past.pop();panel();sync();save();say()}
 $('copy').onclick=async()=>{const L=lines(),t=L.map(r=>r[1]==null?`${r[0]}: not sold in the US store, not in the total`:`${r[0]}: ${usd(r[1])}\n${link(r[2])}`).join('\n')+`\nTotal: ${$('total').textContent}`;let ok=true;try{await navigator.clipboard.writeText(t)}catch{ok=false}$('copy').textContent=ok?'Copied':'Copying was blocked here';setTimeout(()=>$('copy').textContent='Copy parts list',1800)};
 
 
+// ---------- light and dark ----------
+const root=document.documentElement,isDark=()=>root.dataset.theme=='dark';let paintTheme=()=>{};
+const themed=()=>{$('dark').setAttribute('aria-checked',isDark());paintTheme()};
+$('dark').onclick=()=>{const t=isDark()?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('igt-theme',t)}catch{}};
+new MutationObserver(themed).observe(root,{attributeFilter:['data-theme']});themed();
+
 // ---------- sharing ----------
 $('share').onclick=async()=>{if(window.claude)return say('Share links start working once the builder is on its own website.');
   const url=location.origin+location.pathname+'?b='+encode(S),done=t=>{$('share').textContent=t;setTimeout(()=>$('share').textContent='Share this build',2200)};
@@ -457,7 +463,7 @@ const groupOf=id=>{let g=ids.get(id);if(!g){g=new T.Group();g.userData={id,l:new
   for(const[w,h,d,x,y,z,lv]of b){const hit=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({visible:false}));hit.position.set(x,y,z);hit.userData={g,lv};(lv?g.userData.lv[lv]:g).add(hit);hits.push(hit)}
   g.visible=false;top.add(g);ids.set(id,g)}return g};
 let need=true;
-const spot=new T.Mesh(new T.PlaneGeometry(1,3.6),new T.MeshBasicMaterial({color:0xb9f3d4,transparent:true,opacity:.38,depthWrite:false}));spot.rotation.x=-Math.PI/2;spot.position.y=.03;spot.visible=false;top.add(spot);
+const spot=new T.Mesh(new T.PlaneGeometry(1,3.6),new T.MeshBasicMaterial({color:0x2f7df6,transparent:true,opacity:.4,depthWrite:false}));spot.rotation.x=-Math.PI/2;spot.position.y=.03;spot.visible=false;top.add(spot);
 
 // red blocks over the parts of the front rail that a canister needs, shown while something is dragged along the edge
 const noGo=[0,1,2,3].map(()=>{const m=new T.Mesh(new T.BoxGeometry(1.44,.5,2.3),new T.MeshBasicMaterial({color:0xff4a38,transparent:true,opacity:.42,depthWrite:false}));m.visible=false;top.add(m);return m});
@@ -562,6 +568,7 @@ sync=()=>{buildFrame(S.f);const live=new Set(parts(S));for(const id of live)grou
   if(!drag&&shape()!=last){const t=last.slice(0,3)!=shape().slice(0,3);last=shape();if(view)frameView(view);else if(t){C.target.y=S.h*k*.5;C.update()}}need=true};
 sync();
 const still=matchMedia('(prefers-reduced-motion:reduce)');
+paintTheme=()=>{const d=isDark();floor.material.opacity=d?.5:.17;floor.material.color.set(d?0x000000:0x14181c);need=true};paintTheme();
 function tick(){const e=still.matches?1:.2,to=(a,b)=>{const d=b-a;if(Math.abs(d)<.001)return b;need=true;return a+d*e};
   H=to(H,S.h*k);lift=to(lift,S.lids?1:0);
   const hg=S.hang&&ids.get(S.hang.id), Z=new T.Vector3(), place=(g,r,x,y,base,z=0,turn=0)=>{g.rotation.y=turn;const l=g.userData.l;if(g.userData.row===null)l.set(x,y+(r=='hang'?-.5:.6),z);else if(g.userData.row!=r)l.copy(g.position).sub(base);g.userData.row=r;l.set(to(l.x,x),to(l.y,y),to(l.z,z));g.position.copy(base).add(l)};
