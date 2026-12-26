@@ -75,11 +75,17 @@ const clash=s=>!!s.hang&&s.order.some(i=>kind(i)=='dbl'&&Math.abs(layout(s.order
 const cantHang=(s,kd)=>s.hang?`Only one fits under the frame. Remove the ${PARTS[kind(s.hang.id)].name} first.`:FRAMES[s.f].slots<3?`${PARTS[kd].name} needs a three or four-unit frame.`:s.h<PARTS[kd].minLeg?`${PARTS[kd].name} needs ${PARTS[kd].minLeg} mm legs or taller.`:'';
 // the rack's posts have three slots; pu and pl say which one each level sits in (0 is the highest)
 const SLOT=['Top slot','Middle slot','Bottom slot'], SLOTY=[185,307,430];
-const canSlot=(lv,i)=>lv=='up'?i>=0&&i<=1:i>=1&&i<=2;
+// a rack can lose either shelf (that level is then null); a shelf on its own fits any slot
+const isRack=h=>h?.pu!=null, lone=h=>isRack(h)&&!(h.up&&h.low), slotOf=(h,lv)=>lv=='up'?h.pu:h.pl;
+const canSlot=(lv,i,h)=>i>=0&&i<=2&&(lone(h)||(lv=='up'?i<=1:i>=1));
+const shelfName=(h,lv)=>lone(h)?'Shelf':lv=='up'?'Upper shelf':'Lower shelf';
+const dropShelf=(s,lv)=>prune({...s,hang:{...s.hang,[lv]:null}});
+// put the second shelf back, above or below the one that is there
+const addShelf=h=>{const v=h.up?'up':'low',i=slotOf(h,v),o=h[v],n=norm(gaps(4));return i==2?{...h,up:n,pu:0,low:o,pl:2}:{...h,up:o,pu:i,low:n,pl:2}};
 // moving one level into the other's slot pushes that one along
-const toSlot=(h,lv,i)=>lv=='up'?{...h,pu:i,pl:Math.max(h.pl,i+1)}:{...h,pl:i,pu:Math.min(h.pu,i-1)};
+const toSlot=(h,lv,i)=>lone(h)?{...h,[lv=='up'?'pu':'pl']:i}:lv=='up'?{...h,pu:i,pl:Math.max(h.pl,i+1)}:{...h,pl:i,pu:Math.min(h.pu,i-1)};
 // a deep basket or box on the upper level reaches a part on the level directly below
-const tight=s=>{const h=s.hang;if(!h?.up||h.pl-h.pu!=1)return false;const a=layout(h.up),b=layout(h.low);return h.up.some(i=>['deep','box'].includes(kind(i))&&h.low.some(j=>!isGap(j)&&Math.abs(a[i]-b[j])<(units(i)+units(j))*UNIT/2-5))};
+const tight=s=>{const h=s.hang;if(!h?.up||!h.low||h.pl-h.pu!=1)return false;const a=layout(h.up),b=layout(h.low);return h.up.some(i=>['deep','box'].includes(kind(i))&&h.low.some(j=>!isGap(j)&&Math.abs(a[i]-b[j])<(units(i)+units(j))*UNIT/2-5))};
 const newHang=(id,kd,hx)=>kd=='rack'?{id,hx,pu:0,pl:2,up:norm(gaps(4)),low:norm(gaps(4))}:{id,hx};
 // nearest free spot along one side of the frame, or null
 const sideLen=(f,side)=>side=='front'||side=='back'?FRAMES[f].w:FRAMES[f].d;
@@ -106,27 +112,27 @@ function settle(s){const bad=e=>e.side=='front'&&hitsFuel(s,PARTS[kind(e.id)].ed
 function resize(o,from,to){o=[...o];let d=(FRAMES[to].slots-FRAMES[from].slots)*2;if(d>0)o.push(...gaps(d));for(;d<0;d++){const i=o.findLastIndex(isGap);if(i<0)return null;o.splice(i,1)}return norm(o)}
 const inFrame=(s,f)=>{const o=resize(s.order,s.f,f);if(!o)return null;const n={...s,f,order:o},edge=refit(n,f);return edge&&{...n,edge}};
 const canAdd=(s,kd)=>PARTS[kd].edge?!!spotFor(s,kd):kd=='box'&&s.edge.some(e=>kind(e.id)=='hanger'&&!e.box)?true:PARTS[kd].hang?!cantHang(s,kd):rowsOf(s).some(r=>accepts(r,kd)&&row(s,r).filter(isGap).length>=PARTS[kd].u*2)||(kd=='tray'&&bare(s).length>0);
-const clean=d=>{try{const s={...EMPTY,...d};if(s.hang?.up)s.hang={pu:0,pl:2,...s.hang};const H=s.hang,ok=o=>Array.isArray(o)&&o.every(i=>isGap(i)||(PARTS[kind(i)]&&!isHang(i)&&!isEdge(i)));
+const clean=d=>{try{const s={...EMPTY,...d};if(s.hang&&kind(s.hang.id)=='rack')s.hang={pu:0,pl:2,...s.hang};const H=s.hang,ok=o=>Array.isArray(o)&&o.every(i=>isGap(i)||(PARTS[kind(i)]&&!isHang(i)&&!isEdge(i)));
   if(!s.edge.every(e=>isEdge(e.id)&&PARTS[kind(e.id)].sides.includes(e.side)&&Number.isFinite(e.p)&&(!e.box||kind(e.box)=='box'))||!FRAMES[s.f])return{...EMPTY};
   {let n={...s,edge:[]};for(const e of s.edge)for(const side of[e.side,...PARTS[kind(e.id)].sides]){const p=freeP(n,kind(e.id),side,e.p,true);if(p!=null){n={...n,edge:[...n.edge,{...e,side,p}]};break}}s.edge=n.edge} // older builds may have parts where a canister goes
 
   if(!FRAMES[s.f]||!LEGS[s.h]||!ok(s.order)||sum(s.order)!=FRAMES[s.f].slots)return{...EMPTY};
-  if(H&&(!isHang(H.id)||!(H.hx>=0&&H.hx<=maxHx(s.f))||s.h<PARTS[kind(H.id)].minLeg||(kind(H.id)=='rack'&&(![0,1].includes(H.pu)||![1,2].includes(H.pl)||H.pu>=H.pl))||(kind(H.id)=='rack'&&![H.up,H.low].every(o=>ok(o)&&sum(o)==2))))return{...EMPTY};
+  if(H&&(!isHang(H.id)||!(H.hx>=0&&H.hx<=maxHx(s.f))||s.h<PARTS[kind(H.id)].minLeg||(kind(H.id)=='rack'&&(!(H.up||H.low)||![H.pu,H.pl].every(i=>[0,1,2].includes(i))||(!lone(H)&&H.pu>=H.pl)||![H.up,H.low].every(o=>o===null||(ok(o)&&sum(o)==2))))))return{...EMPTY};
   const p=parts(s);return new Set(p).size==p.length&&Object.entries(s.cov).every(([m,t])=>isMesh(m)&&kind(t)=='tray')?prune(s):{...EMPTY}}catch{return{...EMPTY}}};
 
 // ---------- share links: the whole build as a short code, e.g. 1-std4-830-4-a0h000000-0-0-z ----------
 // Links people have already sent rely on these letters. Add new parts with new letters; never change or reuse one.
 const CODE={burner:'a',grill:'b',dbl:'c',bbq:'d',bamboo:'e',bambooW:'f',tray:'g',trayH:'h',board:'i',box:'j',deep:'k',shallow:'l',rack:'m',shelf:'n',extL:'o',extS:'p',hanger:'q',paper:'r'};
 const KIND=Object.fromEntries(Object.entries(CODE).map(([k,c])=>[c,k])), SIDES={f:'front',b:'back',l:'left',r:'right'};
-// parts are letters, 0 is half a unit of open space, a capital is a mesh tray with a steel tray on top
+// parts are letters, 0 is half a unit of open space, a capital is a mesh tray with a steel tray on top, _ is a rack shelf that was removed
 function encode(s){const rowC=o=>o.map(i=>isGap(i)?'0':s.cov[i]?CODE[kind(i)].toUpperCase():CODE[kind(i)]).join(''),H=s.hang;
-  return[1,s.f,s.h,(s.lids?1:0)+(s.lit?2:0)+(s.gas?4:0),rowC(s.order),H?CODE[kind(H.id)]+H.hx+(H.up?`${H.pu}${H.pl}.${rowC(H.up)}.${rowC(H.low)}`:''):0,
+  return[1,s.f,s.h,(s.lids?1:0)+(s.lit?2:0)+(s.gas?4:0),rowC(s.order),H?CODE[kind(H.id)]+H.hx+(isRack(H)?`${H.pu}${H.pl}.${H.up?rowC(H.up):'_'}.${H.low?rowC(H.low):'_'}`:''):0,
     s.edge.map(e=>CODE[kind(e.id)]+e.side[0]+String(Math.round(e.p*4)+5000).padStart(4,'0')+(e.box?'x':'')).join('')||0,'z'].join('-')}
 // returns a build, or null when the code is damaged
-function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0]+)\.([a-zA-Z0]+))?)-(0|(?:[a-z][fblr]\d{4}x?)+)-z$/.exec(c);if(!m)return null;
+function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0]+|_)\.([a-zA-Z0]+|_))?)-(0|(?:[a-z][fblr]\d{4}x?)+)-z$/.exec(c);if(!m)return null;
   const n={},cov={},id=k=>{if(!k)throw 0;n[k]=(n[k]||0)+1;return k+n[k]};
   const rowD=t=>norm([...t].map(c=>{if(c=='0')return'gap0';const l=c.toLowerCase(),i=id(KIND[l]);if(l!=c)cov[i]=id('tray');return i}));
-  const order=rowD(m[4]),hang=m[5]=='0'?null:{id:id(KIND[m[6]]),hx:+m[7],...(m[8]?{pu:+m[8],pl:+m[9],up:rowD(m[10]),low:rowD(m[11])}:{})};
+  const order=rowD(m[4]),hang=m[5]=='0'?null:{id:id(KIND[m[6]]),hx:+m[7],...(m[8]?{pu:+m[8],pl:+m[9],up:m[10]=='_'?null:rowD(m[10]),low:m[11]=='_'?null:rowD(m[11])}:{})};
   const edge=m[12]=='0'?[]:m[12].match(/[a-z][fblr]\d{4}x?/g).map(e=>({id:id(KIND[e[0]]),side:SIDES[e[1]],p:(+e.slice(2,6)-5000)/4,box:e[6]?id('box'):null}));
   const s={f:m[1],h:+m[2],order,hang,cov,edge,lids:!!(m[3]&1),lit:!!(m[3]&2),gas:!!(m[3]&4)},t=clean(s);return parts(t).length==parts(s).length&&t.f==s.f&&t.h==s.h?t:null}catch{return null}}
 
@@ -153,7 +159,7 @@ function panel(){
   $('legs').innerHTML=Object.entries(LEGS).map(([h,s])=>`<button id="h${h}" data-h="${h}" aria-pressed="${S.h==h}" ${H&&h<PARTS[kind(H.id)].minLeg?`disabled title="Too short for the hanging rack"`:''}>${h}<span>${s[0]}</span></button>`).join('');
   $('order').innerHTML=rowHtml('top');
   $('underbox').hidden=!H;
-  if(H){const p=PARTS[kind(H.id)];$('under').innerHTML=`<li class="${H.id==sel?'sel':''}" data-id="${H.id}"><div>${p.name}<small>2 units wide</small></div>${btn(-1,`Move ${p.name} left`,'←',H.hx<=0)}${btn(1,`Move ${p.name} right`,'→',H.hx>=maxHx(S.f))}${btn('x',`Remove ${p.name}`,'×')}</li>`+(H.up?['up','low'].map(v=>{const n=v=='up'?'Upper':'Lower',i=v=='up'?H.pu:H.pl,b=(d,w)=>`<button data-lv="${v}" data-d="${d}" aria-label="${w} the ${n.toLowerCase()} level" ${canSlot(v,i+d)?'':'disabled'}>${d<0?'↑':'↓'}</button>`;return`<li class="lvl"><div>${n} level<small>${SLOT[i]}</small></div>${b(-1,'Raise')}${b(1,'Lower')}</li>${rowHtml(v)}`}).join(''):'')}
+  if(H){const p=PARTS[kind(H.id)];$('under').innerHTML=`<li class="${H.id==sel?'sel':''}" data-id="${H.id}"><div>${p.name}<small>2 units wide</small></div>${btn(-1,`Move ${p.name} left`,'←',H.hx<=0)}${btn(1,`Move ${p.name} right`,'→',H.hx>=maxHx(S.f))}${btn('x',`Remove ${p.name}`,'×')}</li>`+(isRack(H)?['up','low'].filter(v=>H[v]).map(v=>{const n=shelfName(H,v),i=slotOf(H,v),b=(d,w)=>`<button data-lv="${v}" data-d="${d}" aria-label="${w} the ${n.toLowerCase()}" ${canSlot(v,i+d,H)?'':'disabled'}>${d<0?'↑':'↓'}</button>`;return`<li class="lvl"><div>${n}<small>${SLOT[i]}</small></div>${b(-1,'Raise')}${b(1,'Lower')}${lone(H)?'':`<button data-cut="${v}" aria-label="Remove the ${n.toLowerCase()}">×</button>`}</li>${rowHtml(v)}`}).join('')+(lone(H)?'<li class="on"><button class="put" data-shelf>Put the second shelf back</button></li>':''):'')}
   $('edgebox').hidden=!S.edge.length;
   $('edge').innerHTML=S.edge.map(e=>{const p=PARTS[kind(e.id)],lr=e.side=='left'||e.side=='right',lim=(sideLen(S.f,e.side)-p.edge)/2,nx=nextSide(e.id);
     return`<li class="${e.id==sel?'sel':''}" data-id="${e.id}"><div>${p.name}<small>On the ${e.side}</small></div>${btn(-1,`Move ${p.name} left`,'←',lr||nudge(e.id,-1)==null)}${btn(1,`Move ${p.name} right`,'→',lr||nudge(e.id,1)==null)}${btn('x',`Remove ${p.name}`,'×')}</li>`
@@ -194,7 +200,9 @@ for(const c in CATS)$('c-'+c).lastElementChild.innerHTML=CATS[c].map(k=>{const p
 const tiles=[...document.querySelectorAll('.tiles button')];
 $('frames').onclick=e=>{const f=e.target.closest('button')?.dataset.f;if(!f||f==S.f)return;const n=inFrame(S,f);if(!n)return;const hang=S.hang&&{...S.hang,hx:Math.min(S.hang.hx,Math.max(0,maxHx(f)))};set({f,order:n.order,hang,edge:n.edge});$('f-'+f).focus()};
 $('legs').onclick=e=>{const b=e.target.closest('button');if(b){set({h:+b.dataset.h});$('h'+S.h).focus()}};
-for(const list of[$('order'),$('under'),$('edge')])list.onclick=e=>{const L=e.target.closest('button[data-lv]');if(L){const v=L.dataset.lv,d=+L.dataset.d,q=v=='up'?'pu':'pl';set({hang:toSlot(S.hang,v,S.hang[q]+d)});const n=x=>list.querySelector(`[data-lv="${v}"][data-d="${x}"]:enabled`);(n(d)||n(-d))?.focus();return}
+for(const list of[$('order'),$('under'),$('edge')])list.onclick=e=>{const cut=e.target.closest('[data-cut]')?.dataset.cut;if(cut){sel=S.hang.id;set({hang:null,...dropShelf(S,cut)});list.querySelector('[data-shelf]').focus();return}
+  if(e.target.closest('[data-shelf]')){set({hang:addShelf(S.hang)});list.querySelector('[data-cut]').focus();return}
+  const L=e.target.closest('button[data-lv]');if(L){const v=L.dataset.lv,d=+L.dataset.d,q=v=='up'?'pu':'pl';set({hang:toSlot(S.hang,v,S.hang[q]+d)});const n=x=>list.querySelector(`[data-lv="${v}"][data-d="${x}"]:enabled`);(n(d)||n(-d))?.focus();return}
   const li=e.target.closest('li[data-id]');if(!li)return;const id=li.dataset.id,a=e.target.closest('button')?.dataset.a;
   if(!a){sel=id;panel();return}if(a=='x')return remove(id);
   if(a=='cover')return set({cov:{...S.cov,[id]:newId(parts(S),'tray')}});
@@ -458,7 +466,7 @@ const anod=M(0x24282a,.75,.45);
 
 // ---------- parts in the scene ----------
 const hits=[];
-const rowY=r=>r=='top'||!S.hang?.up?0:-SLOTY[r=='up'?S.hang.pu:S.hang.pl]*k, LIFT=.045; // heights of each row, and of a tray resting on a mesh tray
+const rowY=r=>r=='top'||!isRack(S.hang)?0:-SLOTY[r=='up'?S.hang.pu:S.hang.pl]*k, LIFT=.045; // heights of each row, and of a tray resting on a mesh tray
 const groupOf=id=>{let g=ids.get(id);if(!g){g=new T.Group();g.userData={id,l:new T.Vector3(),row:null};const kd=kind(id),P=PARTS[kd];make[kd](g);
   const b=P.tall?[[P.u*2.5-.02,P.tall,3.58,0,P.tall/2-.1,0]]:kd=='deep'||kd=='box'?[[P.u*2.5-.02,1.33,3.5,0,-.6,0]]:kd=='rack'?[...[-1,1].flatMap(q=>[[.35,4.4,3.7,q*2.5,-2.3,0],[5.1,.34,.24,0,-.08,q*1.8,'up'],[5.1,.34,.24,0,-.08,q*1.8,'low']])]:P.edge?[kd=='paper'?[3.3,1.3,1.6,0,-.8,.85]:kd=='hanger'?[3.5,.34,1.75,0,-.1,.85]:[P.edge*k,.3,2.25,0,-.08,1.12]]:kd=='shelf'?[[5.1,.2,3.5,0,-2.36,0],...[-1,1].map(q=>[.2,2.3,3.5,q*2.45,-1.2,0])]:[[P.u*2.5-.02,.16,3.58,0,-.02,0]];
   for(const[w,h,d,x,y,z,lv]of b){const hit=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({visible:false}));hit.position.set(x,y,z);hit.userData={g,lv};(lv?g.userData.lv[lv]:g).add(hit);hits.push(hit)}
@@ -487,7 +495,7 @@ const inside_=e=>{const b=el.getBoundingClientRect();return e.clientX>=b.left&&e
 const cast_=e=>{const b=el.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam)};
 const level=y=>{plane.normal.set(0,1,0);plane.constant=-y;return ray.ray.intersectPlane(plane,hitP)}; // where the pointer meets a horizontal plane
 const face=z=>{plane.normal.set(0,0,1);plane.constant=-z;return ray.ray.intersectPlane(plane,hitP)};   // and a plane facing the viewer
-const pickHit=()=>ray.intersectObjects(hits.filter(h=>h.userData.g.visible),false)[0]?.object.userData, pick=()=>pickHit()?.g;
+const pickHit=()=>ray.intersectObjects(hits.filter(h=>h.userData.g.visible&&(!h.userData.lv||S.hang?.[h.userData.lv])),false)[0]?.object.userData, pick=()=>pickHit()?.g;
 const steep=()=>Math.abs(ray.ray.direction.z)<.35;
 function begin(id,off,fresh){const before=S;sel=id;const g=groupOf(id);drag={id,g,off,fresh,before,base:fresh?S:take(S,id),out:fresh,hang:isHang(id),edge:isEdge(id),y:g.position.y};C.enabled=false;el.style.cursor='grabbing';if(drag.edge&&PARTS[kind(id)].sides.includes('front'))showNoGo(true);panel();need=true}
 const show=s=>{if(JSON.stringify([s.order,s.hang,s.cov,s.edge])!=JSON.stringify([S.order,S.hang,S.cov,S.edge]))set({order:s.order,hang:s.hang,cov:s.cov,edge:s.edge},true)};
@@ -508,15 +516,19 @@ function moveEdge(e){const F=FRAMES[S.f],kd=kind(drag.id),P=PARTS[kd],flat=Math.
 function target(){const F=FRAMES[S.f],kd=kind(drag.id),W=F.w/2*k,b=drag.base,p=level(H);
   const near=p&&Math.abs(p.z)<F.d/2*k+1.3&&Math.abs(p.x)<W+1.2?{r:'top',x:p.x}:null;
   if(near&&Math.abs(p.z)<F.d/2*k&&Math.abs(p.x)<W)return near;
-  if(b.hang?.up&&accepts('up',kd)&&!steep()){const q=face(1.83),c=hangX(b)*k;if(q&&Math.abs(q.x-c)<3.1&&q.y<H-.3&&q.y>H-5.8)return{r:q.y>H+(rowY('up')+rowY('low'))/2?'up':'low',x:q.x-c}}
+  if(isRack(b.hang)&&accepts('up',kd)&&!steep()){const q=face(1.83),c=hangX(b)*k;if(q&&Math.abs(q.x-c)<3.1&&q.y<H-.3&&q.y>H-5.8)return{r:lone(b.hang)?(b.hang.up?'up':'low'):q.y>H+(rowY('up')+rowY('low'))/2?'up':'low',x:q.x-c}}
   return near}
 function move(e){const on=inside_(e);if(on)cast_(e);const g=drag.g,F=FRAMES[S.f];need=true;
+  // a shelf pulled well below the rack, or off the picture, comes off; the rack and the other shelf stay
+  if(drag.mode=='lv'&&!lone(drag.before.hang)){const p=on&&face(1.83),off=!p||(H-p.y)/k>SLOTY[2]+150;
+    if(off){drag.keep??=S.hang;drag.out=false;g.visible=true;show(dropShelf(drag.before,drag.lv));return say('Let go to remove this shelf')}
+    if(drag.keep){show({...drag.before,hang:drag.keep});drag.keep=null;say()}}
   if(!on){drag.out=true;g.visible=false;spot.visible=false;if(drag.fresh||!drag.hang)show(drag.base);return}
   g.visible=true;
   if(drag.lv){ // pulling a level's rail: up and down changes its slot, sideways slides the whole rack
     if(!drag.mode){const dx=Math.abs(e.clientX-drag.sx),dy=Math.abs(e.clientY-drag.sy);if(Math.hypot(dx,dy)<6)return;drag.mode=dy>dx&&!steep()?'lv':'slide'}
-    if(drag.mode=='lv'){drag.out=false;const p=face(1.83);if(!p)return;const v=drag.lv,h=S.hang,y=(H-p.y)/k;let b=v=='up'?h.pu:h.pl;for(let i=0;i<3;i++)if(canSlot(v,i)&&Math.abs(SLOTY[i]-y)<Math.abs(SLOTY[b]-y))b=i;
-      if(b!=(v=='up'?h.pu:h.pl)){set({hang:toSlot(h,v,b)},true);say(`${v=='up'?'Upper':'Lower'} level: ${SLOT[b].toLowerCase()}`)}return}}
+    if(drag.mode=='lv'){drag.out=false;const p=face(1.83);if(!p)return;const v=drag.lv,h=S.hang,y=(H-p.y)/k;let b=v=='up'?h.pu:h.pl;for(let i=0;i<3;i++)if(canSlot(v,i,h)&&Math.abs(SLOTY[i]-y)<Math.abs(SLOTY[b]-y))b=i;
+      if(b!=(v=='up'?h.pu:h.pl)){set({hang:toSlot(h,v,b)},true);say(`${shelfName(h,v)}: ${SLOT[b].toLowerCase()}`)}return}}
   if(drag.hang){const p=steep()?level(H):face(1.8),ok=p&&Math.abs(p.x)<F.w/2*k+1.4&&(steep()?Math.abs(p.z)<3.8:p.y<H+1.3&&p.y>-.6);drag.out=!ok;
     const x=p?p.x-drag.off:0;
     if(ok){const hx=Math.max(0,Math.min(maxHx(S.f),Math.round((x/k+F.slots*UNIT/2-UNIT)/(UNIT/2)))),h=drag.fresh?newHang(drag.id,kind(drag.id),hx):{...drag.before.hang,hx};show({...drag.base,hang:h});const lim=(F.slots-2)*1.25;g.position.set(Math.max(-lim,Math.min(lim,x)),0,0)}
@@ -539,9 +551,9 @@ function move(e){const on=inside_(e);if(on)cast_(e);const g=drag.g,F=FRAMES[S.f]
     if(s){g.position.z=0;drag.y=sy+(t.r=='top'?.4:.22);spot.visible=true;spot.position.set(c+sx,sy+.04,0);spot.scale.x=u*2.5}}
   drag.out=!s;
   if(s)show(s);else{show(b);spot.visible=false;const p=level(H);if(p&&p.distanceTo(cam.position)<60){g.position.x=p.x-drag.off;g.position.z=p.z}drag.y=.4;if(!drag.fresh)say('Let go to remove this part')}}
-function end(cancel){if(!drag)return;const{id,before,out,hang}=drag;let s=cancel?before:S;if(!cancel&&out)s=take(S,id);drag=null;showNoGo(false);C.enabled=true;el.style.cursor='';spot.visible=false;need=true;
+function end(cancel){if(!drag)return;const{id,before,out,hang,lv}=drag;let s=cancel?before:S;if(!cancel&&out)s=take(S,id);drag=null;showNoGo(false);C.enabled=true;el.style.cursor='';spot.visible=false;need=true;
   s=prune(s);S=before;const key=q=>JSON.stringify([q.order,q.hang,q.cov,q.edge]);
-  if(key(s)!=key(before)){if(out)sel=null;set({order:s.order,hang:s.hang,cov:s.cov,edge:s.edge});if(!out&&clash(S)&&(hang||kind(id)=='dbl'))say('The fuel canisters hit the hanging part here.')}else{panel();sync();say()}}
+  if(key(s)!=key(before)){if(out)sel=null;set({order:s.order,hang:s.hang,cov:s.cov,edge:s.edge});if(!out&&clash(S)&&(hang||kind(id)=='dbl'))say('The fuel canisters hit the hanging part here.')}else{panel();sync();say(lv&&!cancel?lone(S.hang)?'Drag this shelf up or down to another slot.':'Drag this shelf up or down to another slot, or down off the rack to remove it.':'',4500)}}
 el.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;cast_(e);const ph=pickHit(),g=ph?.g;if(!g)return;const id=g.userData.id,r=rowOf(S,id),p=isHang(id)?(steep()?level(H):face(1.8)):r=='up'||r=='low'?face(1.83):level(H+g.position.y);if(!p)return;el.setPointerCapture(e.pointerId);begin(id,p.x-g.position.x,false);if(ph.lv)Object.assign(drag,{lv:ph.lv,sx:e.clientX,sy:e.clientY,out:false})});
 el.addEventListener('pointermove',e=>{if(drag)move(e);else if(e.pointerType=='mouse'&&!e.buttons){cast_(e);{const q=pickHit();el.style.cursor=q?.lv?'ns-resize':q?'grab':'move'}}});
 el.addEventListener('pointerup',()=>end());el.addEventListener('pointercancel',()=>end(true));
@@ -574,7 +586,7 @@ function tick(){const e=still.matches?1:.2,to=(a,b)=>{const d=b-a;if(Math.abs(d)
   const hg=S.hang&&ids.get(S.hang.id), Z=new T.Vector3(), place=(g,r,x,y,base,z=0,turn=0)=>{g.rotation.y=turn;const l=g.userData.l;if(g.userData.row===null)l.set(x,y+(r=='hang'?-.5:.6),z);else if(g.userData.row!=r)l.copy(g.position).sub(base);g.userData.row=r;l.set(to(l.x,x),to(l.y,y),to(l.z,z));g.position.copy(base).add(l)};
   if(drag?.g.visible)drag.g.position.y=to(drag.g.position.y,drag.y);
   if(hg&&hg!==drag?.g)place(hg,'hang',hangX(S)*k,0,Z);
-  if(hg?.userData.lv)for(const v of['up','low']){const q=hg.userData.lv[v].position;q.y=to(q.y,rowY(v))}
+  if(hg?.userData.lv)for(const v of['up','low']){const L=hg.userData.lv[v],q=L.position,on=!!S.hang[v];if(L.visible!=on){L.visible=on;q.y=rowY(v);need=true}q.y=to(q.y,rowY(v))}
   for(const r of rowsOf(S)){const o=row(S,r),pos=layout(o);for(const id of o){const g=ids.get(id);if(g&&g!==drag?.g)place(g,r,pos[id]*k,rowY(r),r=='top'?Z:hg.position)}}
   for(const e of S.edge){const g=ids.get(e.id),fb=e.side=='front'||e.side=='back',[x,z]=edgeAt(e);if(g&&g!==drag?.g)place(g,'edge',x,0,Z,z,TURN[e.side]);const j=g?.userData.joint;if(j&&j.visible!=fb){j.visible=fb;g.userData.wire.position.z=fb?.35:0;need=true}
    const b=e.box&&ids.get(e.box);if(b&&b!==drag?.g){const[bx,bz]=boxAt(e);if(g===drag?.g){b.position.set(g.position.x+bx-x,g.position.y-.09,g.position.z+bz-z);b.rotation.y=TURN[e.side]+Math.PI/2;b.userData.row=null}else place(b,'inhanger',bx,-.09,Z,bz,TURN[e.side]+Math.PI/2)}}
