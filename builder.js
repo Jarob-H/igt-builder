@@ -458,7 +458,8 @@ $('share').onclick=async()=>{if(window.claude)return say('Share links start work
 let mine=null;const keepMine=s=>{mine=s;try{s?sessionStorage.setItem('igt-mine',JSON.stringify(s)):sessionStorage.removeItem('igt-mine')}catch{}$('shared').hidden=!s};
 $('back').onclick=()=>{sel=null;set({...mine});keepMine(null)};
 // opening a link shows that build; your own stays one tap away
-function openLink(own){const c=window.claude?null:new URLSearchParams(location.search).get('b');
+// ?new always opens an empty frame
+function openLink(own){if(!window.claude&&new URLSearchParams(location.search).has('new')){if(parts(own).length)keepMine(own);return[clean({}),'']}const c=window.claude?null:new URLSearchParams(location.search).get('b');
   if(!c){try{const m=JSON.parse(sessionStorage.getItem('igt-mine'));if(m)keepMine(clean(m))}catch{}return[own,'']}
   const s=decode(c);if(!s){history.replaceState(null,'',location.pathname);return[own,'That link is incomplete or damaged. Ask for it to be sent again.']}
   if(parts(own).length&&encode(own)!=encode(s))keepMine(own);return[s,'This is a shared build. Change anything you like, the original stays as it was.']}
