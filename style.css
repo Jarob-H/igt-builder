@@ -53,7 +53,7 @@ ul li.sel div{font-weight:600}ul li.gap{color:var(--dim)}
 ul div{flex:1;line-height:1.25}ul small{display:block;color:var(--dim);font-size:13px;font-weight:400}
 ul button{width:40px;padding:0;border-color:transparent}ul button:hover:enabled{border-color:var(--line)}
 ul li.on{padding-left:16px;min-height:44px}ul li.lvl{font-weight:600}ul button.put{width:100%;text-align:left;font-size:14px;border-color:var(--line);padding:0 10px}
-#opts{display:grid;gap:6px}#opts button{text-align:left}#opts button[hidden]{display:none}
+ul li.adds{flex-wrap:wrap;gap:6px;padding:8px 0 10px 16px}ul li.adds small{flex-basis:100%}ul li.adds button{width:auto;padding:0 12px;font-size:14px;border-color:var(--line)}.tiles .sub{grid-column:1/-1;margin:8px 0 0}.tiles .sub:first-child{margin-top:0}#opts{display:grid;gap:6px}#opts button{text-align:left}#opts button[hidden]{display:none}
 
 #foot{border-top:1px solid var(--line);padding:12px 20px}
 #warn,#warn2,#warn3{margin:0 0 10px;padding:10px 12px;border-radius:6px;font-size:14px;line-height:1.35;background:#4a3512}#warn[hidden],#warn2[hidden],#warn3[hidden]{display:none}
