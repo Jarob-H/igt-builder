@@ -50,10 +50,9 @@ ul div{flex:1;line-height:1.25}ul small{display:block;color:var(--dim);font-size
 ul button{width:40px;padding:0;border-color:transparent}ul button:hover:enabled{border-color:var(--line)}
 ul li.on{padding-left:16px;min-height:44px}ul li.lvl{font-weight:600}ul button.put{width:100%;text-align:left;font-size:14px;border-color:var(--line);padding:0 10px}
 #opts{display:grid;gap:6px}#opts button{text-align:left}#opts button[hidden]{display:none}
-#note{margin:0;padding:16px 20px 20px;font-size:13px;color:var(--dim)}
+
 #foot{border-top:1px solid var(--line);padding:12px 20px}
 #warn,#warn2,#warn3{margin:0 0 10px;padding:10px 12px;border-radius:6px;font-size:14px;line-height:1.35;background:#4a3512}#warn[hidden],#warn2[hidden],#warn3[hidden]{display:none}
-#sum{display:flex;align-items:center;justify-content:space-between;gap:16px}#sum div{line-height:1.15}#sum small{display:block;font-size:13px;color:var(--dim)}#total{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
-#share{flex:1;max-width:190px;background:var(--on);color:var(--onink);border-color:var(--on);font-weight:600}
+#share{width:100%;background:var(--on);color:var(--onink);border-color:var(--on);font-weight:600}
 #linkbox{margin-top:10px;font-size:14px}#linkbox input{width:100%;min-height:44px;font:inherit;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 @media(max-width:680px){aside{border-left:0;border-top:1px solid var(--line)}header{padding:10px 16px 6px}#find{padding:0 16px 10px}h1{font-size:20px}details{padding:0 16px}summary{margin:0 -16px;padding:0 16px}#foot{padding:8px 16px}}

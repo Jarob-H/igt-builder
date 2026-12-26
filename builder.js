@@ -43,7 +43,6 @@ const PARTS={
   cyl:{name:'TTA Cylinder Stand',u:0,price:31.46,url:'tta-cylinder-stand',clip:1,view:[.55,.95,0]},
   cup:{name:'TTA Sierra Cup Holder',u:0,price:44.95,url:'tta-sierra-cup-holder',clip:1,view:[0,1.25,-.8]}
 };
-const CLAMP={name:'TTA Unit Clamp Tool',price:52.95,url:'tta-unit-clamp-tool-copy'};
 const FRAMES={
   std4:{label:'4 unit',sub:'Standard',slots:4,w:1092,d:508,h:25},
   col4:{label:'4 unit',sub:'Collapsible',slots:4,w:1095,d:495,h:28,name:'Collapsible IGT 4 Unit Frame',price:224.95,url:'collapsible-igt-4-unit-frame'},
@@ -158,8 +157,6 @@ function tableAdd(s,id){const T=s.edge.filter(e=>isTable(e.id)),on=T.find(e=>e.i
 const lowable=(s,e)=>isTable(e.id)&&!e.low&&!!DOWN[s.h], lower=(s,e,low)=>({...s,edge:s.edge.map(q=>q==e?{...q,low}:q)});
 const adjustable=s=>s.edge.find(e=>lowable(s,e)&&(e.id==sel||e.ch?.includes(sel)))||s.edge.findLast(e=>lowable(s,e));
 const adjustWhy=s=>!s.edge.some(e=>isTable(e.id))?'The height adjuster hangs an extension table lower. Add a table first.':!DOWN[s.h]?'The frame is already at the lowest height.':'Every table is already lowered. It goes down one height at a time.';
-// each table needs a pair of legs at its own height
-const tableCost=s=>s.edge.filter(e=>isTable(e.id)).reduce((a,e)=>a+(1+(e.ch?.length||0))*LEGS[e.low?DOWN[s.h]:s.h][1]+(e.low?ADJUST.price:0),0);
 
 const spotFor=(s,kd,id='x0')=>{const item={id:id=='x0'?kd+'0':id,box:null};for(const near of[true,false])for(const side of PARTS[kd].sides){if(near&&freeP(s,kd,side,0)==null)continue;const e=attach(s,item,side,0);if(e&&tablesFit({...s,edge:e}))return e}return null};
 // move everything on the edge to a frame of another size; null when it doesn't fit
@@ -177,7 +174,6 @@ const inFrame=(s,f)=>{const o=resize(s.order,s.f,f);if(!o)return null;const n={.
 const GROOVE=[60,130,200,270], CTOP=37, CLOW=-62, CIN=22; // groove heights on the 300 mm shaft; clamp top and bottom from the table top; clamp centre from the rail edge
 const TOPR=[0,1,7,2,6], ANYR=[4,3,5,2,6,1,7,0]; // on top, the tray's bracket meets the clamp's arms if it points outward
 const ttaIds=e=>[e.id,...(e.un?[e.un.id]:[]),...e.g.filter(Boolean),...e.on.map(o=>o.id)];
-const clamps=s=>s.tta.reduce((n,e)=>n+PARTS[kind(e.id)].at.length,0);
 const stand=(id,x={})=>({id,side:'back',p:0,up:true,r:kind(id)=='lantern'?2:0,un:null,g:[null,null,null,null],on:[],...x});
 function ttaTake(s,id){return{...s,tta:s.tta.flatMap(e=>e.id==id?(e.un?[stand(e.un.id,{side:e.side,p:e.p,up:false,r:e.un.r})]:[]):[{...e,un:e.un?.id==id?null:e.un,g:e.g.map(i=>i==id?null:i),on:e.on.filter(o=>o.id!=id)}])}}
 const dirOf=q=>[Math.sin(q*Math.PI/4),-Math.cos(q*Math.PI/4)];
@@ -303,10 +299,6 @@ let S={...EMPTY}, sel=null, past=[], sync=()=>{}, flash=0;
 const $=i=>document.getElementById(i), usd=n=>'$'+n.toFixed(2), un=u=>u==.5?'Half unit':u+(u==1?' unit':' units');
 const open_=()=>FRAMES[S.f].slots-used(S.order);
 const say=(t,ms=3200)=>{clearTimeout(flash);const h=$('hint');h.innerHTML='';const b=document.createElement(t?'b':'span');b.textContent=t||(parts(S).length?'Drag a part to move it or pull it off, or the background to turn.':'Drag a part from the menu onto the frame, or tap one to add it.');h.append(b);if(t)flash=setTimeout(()=>say(),ms)};
-function lines(){ // everything in the build with its price
-  const n={},L=LEGS[S.h],F=FRAMES[S.f];for(const id of parts(S))n[kind(id)]=(n[kind(id)]||0)+1;
-  const fr=F.price?[[F.name,F.price,F.url],[`IGT ${L[0]} Height ${S.h}mm Leg Set × 2`,L[1]*2,L[2]]]:[[`IGT 4 Unit ${L[0]} Set (frame and four legs)`,...SETS[S.h]]];
-  return[...fr,...Object.entries(n).map(([k,c])=>[PARTS[k].name+(c>1?` × ${c}`:''),PARTS[k].price==null?null:PARTS[k].price*c,PARTS[k].url]),...(C=>C?[[CLAMP.name+(C>1?` × ${C}`:''),CLAMP.price*C,CLAMP.url]]:[])(clamps(S))]}
 const others=id=>({...S,edge:S.edge.filter(e=>e.id!=id)});
 function nextSide(id){const e=S.edge.find(q=>q.id==id),kd=kind(id),L=PARTS[kd].sides,i=L.indexOf(e.side);for(let j=1;j<L.length;j++){const side=L[(i+j)%L.length],p=freeP(others(id),kd,side,e.p);if(p!=null)return{side,p}}return null}
 function nudge(id,d){const e=S.edge.find(q=>q.id==id),kd=kind(id),lim=(sideLen(S.f,e.side)-PARTS[kd].edge)/2;for(let x=e.p+d*50;Math.abs(x)<=lim+50;x+=d*50){const p=freeP(others(id),kd,e.side,x);if(p!=null&&(p-e.p)*d>1)return p}return null}
@@ -332,7 +324,6 @@ function panel(){
      +(nx?`<li class="on" data-id="${e.id}"><button class="put" data-a="side">Move to the ${nx.side}</button></li>`:'')}).join('');
   $('ttabox').hidden=!S.tta.length;$('tta').innerHTML=S.tta.map(ttaHtml).join('');$('warn3').hidden=!nearStove(S);
   $('warn').hidden=!clash(S);$('warn2').hidden=!tight(S);
-  $('total').textContent=usd(lines().reduce((a,r)=>a+r[1],0)+tableCost(S));
   const has=(...k)=>all.some(i=>k.includes(kind(i)));
   $('lids').hidden=!has('box');$('lit').hidden=$('gas').hidden=!has('burner','dbl');$('optbox').hidden=!has('box','burner','dbl');
   for(const k of['lids','lit','gas'])$(k).setAttribute('aria-pressed',S[k]);

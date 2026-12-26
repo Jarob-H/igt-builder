@@ -1,6 +1,6 @@
 # IGT builder
 
-Build a modular camp kitchen table in 3D, see the running price, and share the build as a link.
+Build a modular camp kitchen table in 3D and share the build as a link.
 
 Unofficial. Not affiliated with Snow Peak. Prices are from Snow Peak's US store on December 25, 2026.
 
