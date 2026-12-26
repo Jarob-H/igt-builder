@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>IGT builder</title>
+<meta name="description" content="Build a modular camp kitchen table in 3D. Pick a frame, drag in burners, trays and wood tops, and share your build as a link.">
+<meta property="og:title" content="IGT builder">
+<meta property="og:description" content="Build a modular camp kitchen table in 3D. Pick a frame, drag in burners, trays and wood tops, and share your build as a link.">
+<meta property="og:image" content="https://jarob-h.github.io/igt-builder/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css?6ebed988">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+</head><body>
+<main><div id="stage"><p id="msg">Loading the 3D view</p>
+<div class="bar" id="views"><button id="v3">3D</button><button id="vt">Top</button><button id="vf">Front</button><button id="vc">Zoom</button></div>
+<div class="bar" id="acts"><button id="undo" disabled>Undo</button><button id="clear">Clear</button></div>
+<div id="shared" hidden><span>Viewing a shared build</span><button id="back">Back to my build</button></div>
+<p id="hint" role="status"></p></div>
+<div id="tray" aria-label="Parts tray"></div></main>
+<aside>
+<h1>IGT builder</h1><p id="fill"></p>
+<button id="share">Share this build</button><div id="linkbox" hidden><label for="link">Copy this link</label><input id="link" readonly></div>
+<h2>Frame</h2><div id="frames"></div>
+<h2>Leg height</h2><div id="legs"></div>
+<h2>Left to right</h2><ul id="order"></ul>
+<section id="underbox" hidden><h2>Under the table</h2><ul id="under"></ul></section>
+<section id="edgebox" hidden><h2>On the edge</h2><ul id="edge"></ul></section>
+<p id="warn" hidden>The Double Burner Stove's fuel canisters hit the hanging part. Slide one of them over.</p>
+<p id="warn2" hidden>Something deep on the upper level touches the part below it. Put an empty slot between the two levels, or move one part over.</p>
+<section id="optbox"><h2>Options</h2><div id="opts"><button id="lids">Lift the box lids</button><button id="lit">Light the burners</button><button id="gas">Show the fuel canisters</button></div></section>
+<h2>Parts</h2><table><tbody id="parts"></tbody><tfoot><tr><td>Total</td><td id="total"></td></tr></tfoot></table>
+<button id="copy">Copy parts list</button>
+<p id="note">Prices from Snow Peak's US store on December 25, 2026, before tax and shipping. The paper towel holder is sold by Kōrogi. Overall sizes follow published specs, and smaller details are estimated from product photos. Fuel canisters are sold separately and not in the total. Unofficial, not affiliated with Snow Peak.</p>
+</aside>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
+<script type="module" src="builder.js?75f91937"></script></body></html>
