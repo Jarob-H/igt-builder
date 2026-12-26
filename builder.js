@@ -652,7 +652,6 @@ Object.assign(make,{
  cup(g){const p=new T.Group();g.add(p);g.userData.arm=p;const R=new T.TorusGeometry(.605,.022,14,80);R.rotateX(Math.PI/2);add(p,R,bright,0,0,-90);add(p,cyl(2.2,2.2,20,14),bright,0,0,-20).rotation.x=Math.PI/2;add(p,cyl(8.5,8.5,20,28),bright,0,0,-1).rotation.x=Math.PI/2;add(p,cyl(8,8,9,28),steel,0,0,14).rotation.x=Math.PI/2}
 });
 // ---------- extension tables: origin at the middle of the hook edge ----------
-const pale2=M(0xffffff,0,.6,{map:pale});
 function tableModel(g,kd,mat){const{pts,out,curved}=TABLE[kd],s=new T.Shape(),n=pts.length;
   // rounded corners; the short pieces of a curved edge stay as they are
   for(let i=0;i<n;i++){const p=pts[i],a=pts[(i+n-1)%n],b=pts[(i+1)%n],la=Math.hypot(a[0]-p[0],a[1]-p[1]),lb=Math.hypot(b[0]-p[0],b[1]-p[1]),q=Math.min(20,la/2.2,lb/2.2),A=[p[0]+(a[0]-p[0])*q/la,p[1]+(a[1]-p[1])*q/la],B=[p[0]+(b[0]-p[0])*q/lb,p[1]+(b[1]-p[1])*q/lb];
@@ -674,7 +673,7 @@ function tableModel(g,kd,mat){const{pts,out,curved}=TABLE[kd],s=new T.Shape(),n=
 // put a table's legs, hooks and adjusters in place; h is the height of its top, up is how far below the frame it sits
 const fitTable=(g,h,up,rail)=>{const u=g.userData;for(const[m,e]of u.legs){const L=h-.15;m.scale.y=(L-.27);m.position.y=-(L-.27)/2;e.position.y=-L}
   u.level.visible=up<.02;u.lowered.visible=up>=.02;u.railed.visible=!!rail;for(const t of u.tubes){t.visible=up>.02;t.position.y=up;t.position.z=(rail?-22:-27)*k}u.railed.position.y=up};
-for(const kd in TABLE)make[kd]=g=>{tableModel(g,kd,kd.endsWith('L')&&['tabLL','tabRL'].includes(kd)?pale2:wood);fitTable(g,S.h*k,0,false)};
+for(const kd in TABLE)make[kd]=g=>{tableModel(g,kd,wood);fitTable(g,S.h*k,0,false)};
 make.adjust=g=>{for(const x of[-28,28]){add(g,cyl(12.7,12.7,300,32),tube,x,-150,0);add(g,cyl(10,10,6,28),bright,x,24,0);add(g,cyl(3,3,26,16),bright,x,10,0);for(const y of[-94,-170,-260])add(g,box(6,34,3),dark,x,y,12);for(const y of[-62,-224]){add(g,cyl(14.6,14.6,34,32),nylon,x,y,0);add(g,rbox(6,30,8,2),nylon,x+15,y,0)}}};
 const TTAHIT={uframe:[...[-162.5,162.5].map(x=>[.5,4.6,.5,x*k,1.6,-.22]),[3.4,.35,.35,0,3.87,-.22],[3.4,.35,.35,0,-1.1,-.22]],lantern:[[.55,4.4,.55,0,1.4,-.22]],screen:[[7.6,2.3,.25,0,1.15,-.38],[.6,1.1,.6,-2.9,-.1,-.2],[.6,1.1,.6,2.9,-.1,-.2]],side:[[.6,1.1,.6,0,-.1,-.2]],shallowH:[[1.14,.5,3.5,0,-.2,0]],deepH:[[1.14,1.35,3.5,0,-.65,0]],cyl:[[.7,1.15,.7,0,.55,0]],cup:[[.4,.4,.5,0,0,.02]]};
 
