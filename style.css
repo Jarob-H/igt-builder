@@ -36,7 +36,7 @@ summary small{margin-left:auto;font-weight:400;font-size:14px;color:var(--dim)}
 summary::after{content:'';flex:none;width:8px;height:8px;border:solid var(--dim);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
 summary:not(:has(small))::after{margin-left:auto}
 details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
-.in{padding:4px 0 20px}.in p{margin:0;color:var(--dim);font-size:15px}
+.in{padding:4px 0 20px}#menu .lead{margin:0 0 12px;font-size:14px;line-height:1.4}.in p{margin:0;color:var(--dim);font-size:15px}
 h3{font-size:14px;font-weight:500;color:var(--dim);margin:16px 0 6px}.in>h3:first-child{margin-top:0}
 #frames{display:grid;grid-template-columns:1fr 1fr;gap:6px}#legs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #frames button,#legs button{padding:4px 2px;line-height:1.15;font-weight:600;min-height:52px}#frames span,#legs span{display:block;font-size:13px;font-weight:400}
@@ -58,7 +58,7 @@ td{padding:7px 0;border-top:1px solid var(--line);vertical-align:top}tr:first-ch
 td a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--dim)}
 #copy{width:100%;margin-top:10px}#note{margin:0;padding:16px 20px 20px;font-size:13px;color:var(--dim)}
 #foot{border-top:1px solid var(--line);padding:12px 20px}
-#warn,#warn2{margin:0 0 10px;padding:10px 12px;border-radius:6px;font-size:14px;line-height:1.35;background:light-dark(#ffe9c2,#4a3512)}#warn[hidden],#warn2[hidden]{display:none}
+#warn,#warn2,#warn3{margin:0 0 10px;padding:10px 12px;border-radius:6px;font-size:14px;line-height:1.35;background:light-dark(#ffe9c2,#4a3512)}#warn[hidden],#warn2[hidden],#warn3[hidden]{display:none}
 #sum{display:flex;align-items:center;justify-content:space-between;gap:16px}#sum div{line-height:1.15}#sum small{display:block;font-size:13px;color:var(--dim)}#total{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
 #share{flex:1;max-width:190px;background:var(--on);color:var(--onink);border-color:var(--on);font-weight:600}
 #linkbox{margin-top:10px;font-size:14px}#linkbox input{width:100%;min-height:44px;font:inherit;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
