@@ -8,11 +8,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1a1c1e">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="style.css?abf18bc6">
+<link rel="stylesheet" href="style.css?1858ff93">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 </head><body>
 <main><div id="stage"><p id="msg">Loading the 3D view</p>
-<div class="bar" id="views"><button id="v3">3D</button><button id="vt">Top</button><button id="vf">Front</button><button id="vc">Close-up</button></div>
+<div class="bar" id="views"><button id="v3">3D</button><button id="vt">Top</button><button id="vf">Front</button></div>
 <div class="bar" id="zoom" role="group" aria-label="Zoom"><button id="zo" aria-label="Zoom out">−</button><input type="range" id="zs" min="0" max="1000" value="250" aria-label="Zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zp" aria-label="Reset zoom to fit the table">100%</button></div>
 <div class="bar" id="acts"><button id="undo" disabled>Undo</button><button id="clear">Clear</button></div>
 <div id="shared" hidden><span>Viewing a shared build</span><button id="back">Back to my build</button></div>
@@ -22,7 +22,7 @@
 <div id="find"><label for="q">Search parts</label><input id="q" type="search" placeholder="Search parts" autocomplete="off"></div>
 <div id="menu">
 <p id="none" hidden>No parts match. Try a shorter word, like tray or bamboo.</p>
-<details id="c-frame" open><summary>Frame<small id="framenow"></small></summary><div class="in"><div id="frames"></div></div></details>
+<details id="c-frame" open><summary>Frame<small id="framenow"></small></summary><div class="in"><div id="frames"></div><div id="shelves" hidden><p class="lead">Steel shelves, up to two. Tap a height to put one there or take it off.</p><div id="sh" role="group" aria-label="Steel shelf heights"></div></div></div></details>
 <details id="c-legs" open><summary>Legs<small id="legsnow"></small></summary><div class="in"><div id="legs"></div></div></details>
 <details id="c-stoves" open><summary>Stoves</summary><div class="in tiles"></div></details>
 <details id="c-surfaces"><summary>Surfaces</summary><div class="in tiles"></div></details>
@@ -39,4 +39,4 @@
 <div id="linkbox" hidden><label for="link">Copy this link</label><input id="link" readonly></div></div>
 </aside>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
-<script type="module" src="builder.js?7f16a895"></script></body></html>
+<script type="module" src="builder.js?de630656"></script></body></html>
