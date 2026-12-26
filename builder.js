@@ -44,6 +44,7 @@ const PARTS={
   cyl:{name:'TTA Cylinder Stand',u:0,price:31.46,url:'tta-cylinder-stand',clip:1,view:[.55,.95,0]},
   cup:{name:'TTA Sierra Cup Holder',u:0,price:44.95,url:'tta-sierra-cup-holder',clip:1,view:[0,1.25,-.8]}
 };
+const LEGIN=27.5; // a leg's centre from the end of the opening
 const FRAMES={
   std4:{label:'4 unit',sub:'Standard',slots:4,w:1092,d:508,h:25},
   col4:{label:'4 unit',sub:'Collapsible',slots:4,w:1095,d:495,h:28,name:'Collapsible IGT 4 Unit Frame',price:224.95,url:'collapsible-igt-4-unit-frame'},
@@ -76,7 +77,7 @@ const MESH=['deep','shallow'], RACKABLE=['deep','shallow','tray','trayH','bamboo
 const isMesh=id=>MESH.includes(kind(id)), isHang=id=>!!PARTS[kind(id)]?.hang, isEdge=id=>!!PARTS[kind(id)]?.edge;
 // S.order is the row in the frame. S.hang is what hangs below it: {id, hx (half units from the left), up, low}.
 // S.cov maps a mesh tray to the steel tray resting on top of it.
-const EMPTY={f:'std4',h:830,order:norm(gaps(8)),hang:null,cov:{},edge:[],tta:[],bins:[],lids:false,lit:false,gas:true};
+const EMPTY={f:'std4',h:830,order:norm(gaps(8)),hang:null,cov:{},edge:[],tta:[],bins:[],lids:false,gas:true};
 // S.edge lists what clips to the outside of the frame: {id, side, p (mm from the middle), box (a half box in a hanger)}
 const row=(s,r)=>r=='top'?s.order:s.hang?.[r];
 const withRow=(s,r,o)=>r=='top'?{...s,order:o}:{...s,hang:{...s.hang,[r]:o}};
@@ -206,7 +207,7 @@ const inFrame=(s,f)=>{const o=resize(s.order,s.f,f);if(!o)return null;const n={.
 const GROOVE=[60,130,200,270], CTOP=37, CLOW=-62, CIN=22; // groove heights on the 300 mm shaft; clamp top and bottom from the table top; clamp centre from the rail edge
 const TOPR=[0,1,7,2,6], ANYR=[4,3,5,2,6,1,7,0]; // on top, the tray's bracket meets the clamp's arms if it points outward
 const ttaIds=e=>[e.id,...(e.un?[e.un.id]:[]),...e.g.filter(Boolean),...e.on.map(o=>o.id)];
-const stand=(id,x={})=>({id,side:'back',p:0,up:true,r:kind(id)=='lantern'?2:0,un:null,g:[null,null,null,null],on:[],...x});
+const stand=(id,x={})=>({id,side:'back',p:0,up:true,r:kind(id)=='lantern'?4:0,un:null,g:[null,null,null,null],on:[],...x});
 function ttaTake(s,id){return{...s,tta:s.tta.flatMap(e=>e.id==id?(e.un?[stand(e.un.id,{side:e.side,p:e.p,up:false,r:e.un.r})]:[]):[{...e,un:e.un?.id==id?null:e.un,g:e.g.map(i=>i==id?null:i),on:e.on.filter(o=>o.id!=id)}])}}
 const dirOf=q=>[Math.sin(q*Math.PI/4),-Math.cos(q*Math.PI/4)];
 // solid shapes in mm: x along the table, z toward the front, y up from the table top. A shape has x0..x1 and z0..z1, or a centre and radius.
@@ -230,7 +231,7 @@ function solids(s){const F=FRAMES[s.f],D=F.d/2,W=F.w/2,out=[],box=(x0,x1,z0,z1,y
    const k=kind(e.id),w=PARTS[k].edge/2,ext=k[0]=='e',o=ext?222:178,y0=ext?-22:-175,q=e.side=='front'||e.side=='right'?1:-1;
     if(e.side=='front'||e.side=='back')box(e.p-w,e.p+w,q*D-(q<0?o:0),q*D+(q>0?o:0),y0,6);else box(q*W-(q<0?o:0),q*W+(q>0?o:0),e.p-w,e.p+w,y0,6)}
   for(const[l,r]of blocked(s))box(l,r,D-34,D+115,-260,26);
-  const X=F.slots*UNIT/2,Z=(180+D)/2;for(const x of[-X,X])for(const z of[-Z,Z])out.push({cx:x,cz:z,R:16,y0:-900,y1:-25});
+  const X=F.slots*UNIT/2-LEGIN,Z=(180+D)/2;for(const x of[-X,X])for(const z of[-Z,Z])out.push({cx:x,cz:z,R:16,y0:-900,y1:-25});
   return out}
 function touch(a,b){if(Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)<=1)return false;
   if(a.P||b.P){const f=q=>q.P||(q.R?Array.from({length:12},(_,i)=>[q.cx+Math.cos(i*Math.PI/6)*(q.R-1),q.cz+Math.sin(i*Math.PI/6)*(q.R-1)]):rect(q.x0+1,q.x1-1,q.z0+1,q.z1-1));return cross2(f(a),f(b))}
@@ -247,8 +248,10 @@ const around=(s,id)=>[...solids(s),...s.tta.filter(e=>e.id!=id).flatMap(e=>shape
 // turn side trays until the stand fits; returns the stand or null
 function turned(s,e,A){const ra=kind(e.id)=='side'?[e.r,...(e.up?TOPR:ANYR)]:[e.r],rb=e.un?[e.un.r,...ANYR]:[0];for(const r of ra)for(const u of rb){const n={...e,r,un:e.un&&{...e.un,r:u}};if(clear(s,n,A))return n}return null}
 // nearest place on one rail where the stand fits, or null
-function seat(s,e,side,x){x=Math.round(x*4)/4;const l=reach(s.f,kind(e.id));if(l<0)return null;const A=around(s,e.id),c=[Math.max(-l,Math.min(l,x))];for(let p=-Math.floor(l/12.5)*12.5;p<=l;p+=12.5)c.push(p);c.push(-l,l);
-  c.sort((a,b)=>Math.abs(a-x)-Math.abs(b-x));for(const p of c){const n=turned(s,{...e,side,p},A);if(n)return n}return null}
+function seat(s,e,side,x){const auto=kind(e.id)=='lantern'&&e.r==aimR(s,e);x=Math.round(x*4)/4;const l=reach(s.f,kind(e.id));if(l<0)return null;const A=around(s,e.id),c=[Math.max(-l,Math.min(l,x))];for(let p=-Math.floor(l/12.5)*12.5;p<=l;p+=12.5)c.push(p);c.push(-l,l);
+  c.sort((a,b)=>Math.abs(a-x)-Math.abs(b-x));for(const p of c){const n=turned(s,{...e,side,p},A);if(n)return auto?{...n,r:aimR(s,n)}:n}return null}
+// the eighth of a turn that points a lantern hanger's hook at the middle of the table
+const aimR=(s,e)=>{const q=e.side=='front'?1:-1,t=Math.atan2(-q*e.p,FRAMES[s.f].d/2-CIN)*4/Math.PI;return(4+Math.max(-1,Math.min(1,Math.round(t)))+8)%8};
 const other=side=>side=='front'?'back':'front';
 function ttaFix(s){let n={...s,tta:[]};for(const e of s.tta){const k=turned(n,e,around(n,e.id))||seat(n,e,e.side,e.p)||seat(n,e,other(e.side),e.p);if(!k)return null;n={...n,tta:[...n.tta,k]}}return n}
 const swap=(s,e)=>({...s,tta:s.tta.map(q=>q.id==e.id?e:q)});
@@ -318,7 +321,7 @@ const TCODE={tabL:'A',tabR:'B',tabLL:'C',tabRL:'D',cornL:'E',cornR:'F',angL:'G',
 const KIND=Object.fromEntries(Object.entries(CODE).map(([k,c])=>[c,k])), SIDES={f:'front',b:'back',l:'left',r:'right'};
 // parts are letters, 0 is half a unit of open space, a capital is a mesh tray with a steel tray on top, _ is a rack shelf that was removed
 function encode(s){const rowC=o=>o.map(i=>isGap(i)?'0':s.cov[i]?CODE[kind(i)].toUpperCase():CODE[kind(i)]).join(''),H=s.hang;
-  return[1,s.f,s.h,(s.lids?1:0)+(s.lit?2:0)+(s.gas?4:0),rowC(s.order),H?CODE[kind(H.id)]+H.hx+(isRack(H)?`${H.pu}${H.pl}.${H.up?rowC(H.up):'_'}.${H.low?rowC(H.low):'_'}`:''):0,
+  return[1,s.f,s.h,(s.lids?1:0)+(s.gas?4:0),rowC(s.order),H?CODE[kind(H.id)]+H.hx+(isRack(H)?`${H.pu}${H.pl}.${H.up?rowC(H.up):'_'}.${H.low?rowC(H.low):'_'}`:''):0,
     s.edge.map(e=>ecode(kind(e.id))+e.side[0]+String(Math.round(e.p*4)+5000).padStart(4,'0')+(e.box?'x':'')+(e.low?'l':'')+(e.ch||[]).map(i=>TCODE[kind(i)]).join('')).join('')||0,...(s.tta.length?['t'+s.tta.map(ttaCode).join('.')]:[]),...(s.bins.length?['g'+s.bins.map(b=>hosts(s).findIndex(h=>h.id==b.t).toString(36)+b.e+String(Math.round(b.p*4)+5000).padStart(4,'0')).join('')]:[]),'z'].join('-')}
 // returns a build, or null when the code is damaged
 function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0]+|_)\.([a-zA-Z0]+|_))?)-(0|(?:[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*)+)(?:-t([\w.]+))?(?:-g((?:[0-9a-z][01]\d{4})+))?-z$/.exec(c);if(!m)return null;
@@ -326,7 +329,7 @@ function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0]+)-(0|([a-z])(\
   const rowD=t=>norm([...t].map(c=>{if(c=='0')return'gap0';const l=c.toLowerCase(),i=id(KIND[l]);if(l!=c)cov[i]=id('tray');return i}));
   const order=rowD(m[4]),hang=m[5]=='0'?null:{id:id(KIND[m[6]]),hx:+m[7],...(m[8]?{pu:+m[8],pl:+m[9],up:m[10]=='_'?null:rowD(m[10]),low:m[11]=='_'?null:rowD(m[11])}:{})};
   const edge=m[12]=='0'?[]:m[12].match(/[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*/g).map(e=>{const t=e.slice(6);return{id:id(ekind(e[0])),side:SIDES[e[1]],p:(+e.slice(2,6)-5000)/4,box:t[0]=='x'?id('box'):null,...(t.includes('l')?{low:true}:{}),...(/[A-H]/.test(t)?{ch:t.replace(/[xl]/g,'').split('').map(c=>id(ekind(c)))}:{})}});
-  const s={f:m[1],h:+m[2],order,hang,cov,edge,tta:m[13]?m[13].split('.').map(t=>ttaParse(t,id)):[],lids:!!(m[3]&1),lit:!!(m[3]&2),gas:!!(m[3]&4),bins:[]};if(m[14]){const H=hosts(s);s.bins=m[14].match(/.{6}/g).map(b=>({id:id('bin'),t:H[parseInt(b[0],36)].id,e:+b[1],p:(+b.slice(2)-5000)/4}))}const t=clean(s);return parts(t).length==parts(s).length&&t.f==s.f&&t.h==s.h?t:null}catch{return null}}
+  const s={f:m[1],h:+m[2],order,hang,cov,edge,tta:m[13]?m[13].split('.').map(t=>ttaParse(t,id)):[],lids:!!(m[3]&1),gas:!!(m[3]&4),bins:[]};if(m[14]){const H=hosts(s);s.bins=m[14].match(/.{6}/g).map(b=>({id:id('bin'),t:H[parseInt(b[0],36)].id,e:+b[1],p:(+b.slice(2)-5000)/4}))}const t=clean(s);return parts(t).length==parts(s).length&&t.f==s.f&&t.h==s.h?t:null}catch{return null}}
 
 let S={...EMPTY}, sel=null, past=[], sync=()=>{}, flash=0;
 const $=i=>document.getElementById(i), usd=n=>'$'+n.toFixed(2), un=u=>u==.5?'Half unit':u+(u==1?' unit':' units');
@@ -358,8 +361,8 @@ function panel(){
   $('ttabox').hidden=!S.tta.length;$('tta').innerHTML=S.tta.map(ttaHtml).join('');$('warn3').hidden=!nearStove(S);
   $('warn').hidden=!clash(S);$('warn2').hidden=!tight(S);
   const has=(...k)=>all.some(i=>k.includes(kind(i)));
-  $('lids').hidden=!has('box');$('lit').hidden=$('gas').hidden=!has('burner','dbl');$('optbox').hidden=!has('box','burner','dbl');
-  for(const k of['lids','lit','gas'])$(k).setAttribute('aria-pressed',S[k]);
+  $('lids').hidden=!has('box');$('gas').hidden=!has('burner','dbl');$('optbox').hidden=!has('box','burner','dbl');
+  for(const k of['lids','gas'])$(k).setAttribute('aria-pressed',S[k]);
   $('undo').disabled=!past.length;$('clear').disabled=$('share').disabled=!all.length;
   for(const b of tiles){const n=b.dataset.k=='adjust'?S.edge.filter(e=>e.low).length:all.filter(i=>kind(i)==b.dataset.k).length;b.lastChild.textContent=n||'';b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k))}
   $('framenow').textContent=`${F.label}, ${F.sub.toLowerCase()}`;$('legsnow').textContent=`${S.h} mm, ${LEGS[S.h][0].toLowerCase()}`;
@@ -410,7 +413,7 @@ for(const list of[$('order'),$('under'),$('edge')])list.onclick=e=>{const cut=e.
    n?set(n):(panel(),say(NOFUEL+' Move what\'s on the front first.'))}
   const q=list.querySelector(`[data-id="${id}"]`);(q.querySelector(`[data-a="${a}"]:enabled`)||q.querySelector('button:enabled')).focus()};
 $('tta').onclick=ttaClick;
-for(const k of['lids','lit','gas'])$(k).onclick=()=>set({[k]:!S[k]});
+for(const k of['lids','gas'])$(k).onclick=()=>set({[k]:!S[k]});
 $('clear').onclick=()=>{sel=null;set({order:norm(gaps(FRAMES[S.f].slots*2)),hang:null,cov:{},edge:[],tta:[],bins:[]})};
 $('undo').onclick=()=>{if(past.length){S=past.pop();panel();sync();save();say()}};
 
@@ -461,14 +464,15 @@ const bam=tex(1024,1434,(g,w,h)=>{const n=23,s=h/n;for(let i=0;i<n;i++){const y=
   for(const X of[rnd(0,w*.45),rnd(w*.5,w)]){const q=g.createRadialGradient(X,y+s/2,2,X,y+s/2,46);q.addColorStop(0,'rgba(70,36,14,.17)');q.addColorStop(1,'rgba(70,36,14,0)');g.save();g.beginPath();g.rect(X-50,y+1,100,s-2);g.clip();g.fillStyle=q;g.fillRect(X-50,y,100,s);for(let j=0;j<30;j++){g.fillStyle=`rgba(60,30,12,${rnd(.05,.16)})`;g.fillRect(X+rnd(-26,20),y+rnd(1,s-2),rnd(4,12),1)}g.restore()}
   g.fillStyle='rgba(84,48,18,.28)';g.fillRect(0,y,w,1.5)}});
 bam.colorSpace=T.SRGBColorSpace;
-const pale=tex(512,732,(g,w,h)=>{g.fillStyle='#d2b98f';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=Math.random()<.5?`rgba(150,112,66,${rnd(.02,.09)})`:`rgba(255,240,210,${rnd(.02,.1)})`;g.fillRect(rnd(0,w),rnd(-300,h),rnd(1,4),rnd(120,700))}});pale.colorSpace=T.SRGBColorSpace;
+const pale=tex(512,732,(g,w,h)=>{g.fillStyle='#d9bf9c';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){g.fillStyle=Math.random()<.5?`rgba(150,112,66,${rnd(.02,.09)})`:`rgba(255,240,210,${rnd(.02,.1)})`;g.fillRect(rnd(0,w),rnd(-300,h),rnd(1,4),rnd(120,700))}});pale.colorSpace=T.SRGBColorSpace;
 const mesh=tex(64,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=11;g.strokeRect(0,0,w,h);g.strokeStyle='#aaa';g.lineWidth=5;g.strokeRect(0,0,w,h)},[22,29]);
 const braid=tex(16,16,(g,w,h)=>{const q=g.createLinearGradient(0,0,w,0);q.addColorStop(0,'#111');q.addColorStop(.5,'#fff');q.addColorStop(1,'#111');g.fillStyle=q;g.fillRect(0,0,w,h)},[58,1]);
 const M=(color,metalness,roughness,x)=>new T.MeshStandardMaterial({color,metalness,roughness,...x});
 const steel=M(0xa3a7a7,1,.5,{roughnessMap:brush}), bright=M(0xa2a5a4,1,.24), alu=M(0x8f9497,.9,.42), nylon=M(0x17191a,.05,.52),
  tube=M(0xd4d6d5,1,.14), rodM=M(0xc9c9c6,1,.18), inside=M(0x868a89,1,.42,{side:T.DoubleSide}), dark=M(0x0c0d0d,.2,.8), rivet=M(0x4d5254,.9,.4),
  cream=M(0xe2cfa6,.1,.75), bronze=M(0x4a2f1f,.75,.5), gold=M(0xa98a45,.75,.34), hose=M(0x9b968b,.95,.38,{bumpMap:braid,bumpScale:2.5}), wood=M(0xffffff,0,.6,{map:bam}),
- birch=M(0xffffff,0,.7,{map:pale}), cast=M(0x23282c,.45,.5), enamel=M(0x121314,.2,.28), mint=M(0x9fb3ab,.35,.38), rust=M(0x6b5445,.85,.42),
+ birch=M(0xffffff,0,.7,{map:pale}), cast=M(0x23282c,.45,.5), enamel=M(0x121314,.2,.28), mint=M(0xa9bab6,.3,.36),
+ ink=M(0x292623,.25,.55), blued=M(0x4a545b,.85,.42), copper=M(0xa07a63,.95,.3), brass=M(0xb98d3c,.95,.3), blade=M(0xb9bcbc,1,.3), grip=M(0x0d0e0f,.05,.24), coal=M(0x4a4d4e,.8,.5),
  net=M(0xb9bdbd,.95,.35,{map:mesh,transparent:true,alphaTest:.35,side:T.DoubleSide});
 const add=(g,geo,mat,x=0,y=0,z=0)=>{const m=new T.Mesh(geo,mat);m.position.set(x*k,y*k,z*k);m.castShadow=m.receiveShadow=true;g.add(m);return m};
 const rbox=(w,h,d,r=2)=>new RoundedBoxGeometry(w*k,h*k,d*k,3,Math.min(r,h/2.1)*k);
@@ -489,7 +493,7 @@ const sheet=(s,t,b=.5)=>{const g=new T.ExtrudeGeometry(s,{depth:Math.max(.01,t-2
 
 const foot=lathe([[0,0],[14.5,0],[16,1.5],[16,13],[14.5,15],[11.5,16],[11.5,21],[14.6,22],[14.6,27],[13,27.6]],40);
 // parts
-const lids=[], flames=[], gas=[], ids=new Map();
+const lids=[], gas=[], ids=new Map();
 const thin=(g,pts,r=1.5,bend=6)=>{const p=new T.CurvePath(),v=pts.map(q=>new T.Vector3(...q).multiplyScalar(k));let from=v[0];for(let i=1;i<v.length-1;i++){const c=v[i],e=Math.min(bend*k,c.distanceTo(from)/2,c.distanceTo(v[i+1])/2),A=c.clone().lerp(from,e/c.distanceTo(from)),B=c.clone().lerp(v[i+1],e/c.distanceTo(v[i+1]));p.add(new T.LineCurve3(from,A));p.add(new T.QuadraticBezierCurve3(A,c,B));from=B}p.add(new T.LineCurve3(from,v.at(-1)));return add(g,new T.TubeGeometry(p,pts.length*12,r*k,6),rodM)};
 // welded wire basket: heavy rim, lengthwise wires hooked over the short ends, cross wires below
 const basket=(g,h,cross)=>{const w=244,d=356,x0=112,z0=165;
@@ -504,8 +508,6 @@ const extension=(g,L,c)=>{add(g,sheet(outline(L,218,17),12,1.3),wood,0,0,111.5);
 // upright sheet whose outline is drawn in depth (z) and height (y)
 const side=(s,t)=>{const G=new T.ExtrudeGeometry(s,{depth:t,bevelEnabled:false,curveSegments:20});G.translate(0,0,-t/2);G.scale(k,k,k);G.rotateY(-Math.PI/2);return G};
 const slot2=(w,h,x,y)=>{const p=new T.Path(),r=h/2,q=w/2-r;p.absarc(x+q,y,r,-Math.PI/2,Math.PI/2);p.absarc(x-q,y,r,Math.PI/2,Math.PI*1.5);p.closePath();return p};
-const flame=(g,x,y,z,R,n)=>{const f=new T.Group();g.add(f);flames.push(f);for(let i=0;i<n;i++){const a=i/n*Math.PI*2,m=new T.Mesh(new T.ConeGeometry(.034,.25,10,1,true),i%2?fireA:fireB);m.position.set(x*k+Math.cos(a)*R*k,y*k,z*k+Math.sin(a)*R*k);m.rotation.set(Math.sin(a)*.55,0,-Math.cos(a)*.55);f.add(m)}const l=new T.PointLight(0x4d95ff,5,4);l.position.set(x*k,.05,z*k);f.add(l)};
-const fire=c=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:.75,blending:T.AdditiveBlending,depthWrite:false}),fireA=fire(0x3f8cff),fireB=fire(0x77c4ff);
 // folded steel cover: flat top, round finger hole, edges turned down
 const cover=(g,w,d,h,r)=>{const s=outline(w,d,1.5);s.holes.push(hole(r));add(g,sheet(s,1.2),steel);
   for(const q of[-1,1]){add(g,box(w-2,h,1),steel,0,-h/2-.6,q*(d/2-.7));add(g,box(1,h*.45,d-2),steel,q*(w/2-.7),-h*.225-.6,0);
@@ -537,14 +539,14 @@ const make={
   for(let i=0;i<4;i++){const a=Math.PI/4+i*Math.PI/2,v=add(g,new T.TorusGeometry(.655,.034,6,16,.42),dark,0,-32.4,0);v.rotation.set(-Math.PI/2,0,a-.21);v.scale.z=.45}
   // head: ridged bronze ring and pale ceramic cap
   add(g,cyl(29,31,26,48),bronze,0,-27,0);for(let i=0;i<48;i++){const a=i/48*Math.PI*2;add(g,box(3,17,1.5),bronze,Math.cos(a)*31.4,-22,Math.sin(a)*31.4).rotation.y=-a}
-  add(g,lathe([[0,-11.4],[22,-11.6],[26,-12.6],[27,-15]],48),cream);for(let i=0;i<6;i++){const a=i/6*Math.PI*2;add(g,box(5,.3,1),bronze,Math.cos(a)*16,-11.3,Math.sin(a)*16).rotation.y=-a}
+  add(g,lathe([[0,-10.6],[19,-11],[23.4,-12],[24.6,-15]],48),cream);for(let i=0;i<6;i++){const a=i/6*Math.PI*2;add(g,box(5,.3,1),bronze,Math.cos(a)*16,-11.3,Math.sin(a)*16).rotation.y=-a}
   add(g,cyl(1.3,1.3,20,8),cream,0,-22,37);
   // valve block below
   add(g,rbox(34,14,74,2),rivet,0,-50,10);add(g,cyl(5,5,14,20),gold,0,-50,53).rotation.x=Math.PI/2;
   // pot support: four long rods, the middle two pinched toward the flame, on two bent cross wires
   const y=4;for(const s of[-1,1]){wire(g,[[s*80,y,-150],[s*80,y,150]],2.6);
    wire(g,[[s*26.5,y,-167],[s*26.5,y,-42],[s*10,y,0],[s*26.5,y,42],[s*26.5,y,167]],2.6,rodM,9);
-   wire(g,[[-82,y-4.6,s*117],[-26,y-4.6,s*117],[-20,y-4.6,s*117],[0,y-4.6,s*101],[20,y-4.6,s*117],[82,y-4.6,s*117]],2.6,rodM,7);
+   wire(g,[[-82,y-4.6,s*117],[-26,y-4.6,s*117],[-20,y-4.6,s*117],[0,y-4.6,s*126],[20,y-4.6,s*117],[82,y-4.6,s*117]],2.6,rodM,7);
    for(const x of[-1,1])wire(g,[[x*80,y-4.6,s*117],[x*80,-11,s*117]],2.4)}
   // regulator clipped to the outside of the front rail, canister below it, hose passing under the rail
   const fuel=new T.Group();g.add(fuel);gas.push(fuel);const cz=254+25, ry=-30;
@@ -554,18 +556,22 @@ const make={
   add(fuel,rbox(44,22,34,4),nylon,0,ry,cz);add(fuel,rbox(16,12,14,3),nylon,-24,ry+1,cz+4);add(fuel,cyl(17,17,14,24),nylon,0,ry+18,cz);for(let i=0;i<16;i++){const a=i/16*Math.PI*2;add(fuel,box(2,12,3),nylon,Math.cos(a)*17,ry+18,cz+Math.sin(a)*17).rotation.y=-a}
   add(fuel,rbox(9,8,8,1.5),cream,25,ry,cz);add(fuel,cyl(15,15,8,32),bright,0,ry-15,cz);
   add(fuel,lathe([[14,0],[24,-3],[42,-13],[52,-26],[55,-40],[55,-162],[54,-164]],64),gold,0,ry-18,cz);add(fuel,lathe([[54,-163],[56.5,-163.5],[56.5,-167],[54,-168],[0,-165]],64),bright,0,ry-18,cz);
-  // flame
-  flame(g,0,-10,0,38,40)},
+},
  bambooW(g){make.bamboo(g,249.5)},
  deep(g){basket(g,125,11)},
  shallow(g){basket(g,40,4)},
- board(g){const w=229,d=356,t=19,y=6;for(const s of[-1,1])add(g,sheet(outline(w/2-.4,d,1.5),t,.8),birch,s*w/4,y,0);
-  // latch on the long edge
-  add(g,rbox(2,11,24,.8),bright,-w/2-1,y-10,0);add(g,cyl(4,4,9,20),bright,-w/2-3.5,y-9,0).rotation.x=Math.PI/2;
-  const n=new T.Group();n.position.set(.12,(y+.2)*k,.1);n.rotation.y=.2;g.add(n);
-  const b=new T.Shape();b.moveTo(-19,20);b.lineTo(-19,-60);b.bezierCurveTo(-18,-110,-4,-150,12,-165);b.lineTo(14,20);b.closePath();const G=new T.ExtrudeGeometry(b,{depth:1.6,bevelEnabled:false,curveSegments:24});G.scale(k,k,k);G.rotateX(Math.PI/2);G.translate(0,.05,0);add(n,G,bright,0,3,0);
-  const hs=new T.Shape();hs.moveTo(14,18);hs.lineTo(14,120);hs.bezierCurveTo(14,140,-10,142,-14,128);hs.bezierCurveTo(-17,105,-2,95,-6,70);hs.bezierCurveTo(-9,50,-12,40,-11,18);hs.closePath();const F=new T.ExtrudeGeometry(hs,{depth:11,bevelEnabled:true,bevelSize:2.5,bevelThickness:2.5,bevelSegments:4,curveSegments:20});F.scale(k,k,k);F.rotateX(Math.PI/2);add(n,F,nylon,0,14,0);
-  for(const z of[32,72,112])add(n,cyl(3,3,.6,20),bright,3,16.8,z)},
+ board(g){const w=229,d=356,t=19,y=6;for(const s of[-1,1])add(g,sheet(outline(w/2-.3,d,1.5),t,.8),birch,s*w/4,y,0);
+  // latch in the middle of one long edge
+  const L=-w/2;add(g,rbox(1.6,9,26,.7),bright,L-.7,y-9,0);for(const z of[-1,1])add(g,cyl(2,2,1,16),steel,L-1.7,y-9,z*9.5).rotation.z=Math.PI/2;add(g,rbox(5,12,10,1.8),bright,L-3.4,y-10,0);add(g,cyl(2.2,2.2,12,16),bright,L-4,y-4.5,0).rotation.x=Math.PI/2;
+  // chef's knife: straight spine that drops to the point, curved edge, square heel
+  const n=new T.Group();n.position.set(.06,y*k,.2);n.rotation.y=.26;g.add(n);
+  const b=new T.Shape();b.moveTo(12,6);b.lineTo(12,-104);b.bezierCurveTo(12,-131,3,-156,-7,-172);b.bezierCurveTo(-16,-152,-25,-130,-25,-96);b.lineTo(-24.6,-13);b.bezierCurveTo(-24.4,-8,-20,-9,-16.5,-4);b.lineTo(-11,3);b.lineTo(-10,6);b.closePath();
+  const G=new T.ExtrudeGeometry(b,{depth:1.1,bevelEnabled:true,bevelSize:.5,bevelThickness:.35,bevelOffset:-.5,bevelSegments:1,curveSegments:32});G.scale(k,k,k);G.rotateX(Math.PI/2);add(n,G,blade,0,10,0);
+  const hs=new T.Shape();hs.moveTo(12,0);hs.bezierCurveTo(13.5,40,13.5,80,11.5,121);hs.bezierCurveTo(10.5,132,2,136,-6,135);hs.bezierCurveTo(-16,134,-19,124,-17,114);hs.bezierCurveTo(-15,101,-9.5,97,-9.5,84);hs.bezierCurveTo(-9.5,64,-14,52,-13,32);hs.bezierCurveTo(-12.4,18,-10.5,10,-11,0);hs.closePath();
+  const F=new T.ExtrudeGeometry(hs,{depth:10,bevelEnabled:true,bevelSize:3.4,bevelThickness:3.4,bevelOffset:-3.4,bevelSegments:6,curveSegments:24});F.scale(k,k,k);F.rotateX(Math.PI/2);add(n,F,grip,0,13.6,0);
+  // the steel runs right through the handle and shows along its edge
+  const tg=new T.ExtrudeGeometry(hs,{depth:1.6,bevelEnabled:false,curveSegments:24});tg.scale(k*1.002,k*1.002,k);tg.rotateX(Math.PI/2);add(n,tg,blade,0,9.4,0);
+  for(const z of[20,64,108])add(n,cyl(3.2,3.2,.5,24),bright,1.5,17.1,z)},
  grill(g){const W=249,D=358;
   for(const s of[-1,1]){add(g,box(1.6,44,D-4),bright,s*(W/2-3),-24,0);add(g,rbox(W-8,34,2,.8),steel,0,-30,s*(D/2-8));add(g,box(W,1.4,14),bright,0,-.7,s*(D/2-7));
    for(const z of[-1,1])add(g,sheet(outline(26,20,5),1.2),bright,s*(W/2-13),1.2,z*(D/2-10));
@@ -574,31 +580,47 @@ const make={
   add(g,sheet(outline(238,344,12),9,2.5),cast,0,9,0);const rib=(w,d,x,z)=>add(g,rbox(w,3,d,1.4),cast,x,9.4,z);
   for(let z=-154;z<=154;z+=14){const a=Math.max(9,Math.abs(z)-50);if(a<104)for(const q of[-1,1])rib(110-a,5.5,q*(110+a)/2,z)}
   for(let x=-98;x<=98;x+=14){const a=62+Math.abs(x);if(a<158)for(const q of[-1,1])rib(5.5,163-a,x,q*(163+a)/2)}
-  for(const z of[-26,26])add(g,rbox(9,1,20,.4),dark,0,9.1,z);
+  for(const z of[-39,39]){add(g,sheet(outline(13,30,4),1,.3),cast,0,9.7,z);add(g,sheet(outline(9.5,26,4),.8,.2),dark,0,9.9,z)}
   // drip pan below
   const p=new T.Group();g.add(p);add(p,sheet(outline(196,300,16),2,.8),enamel,0,-92,0);for(const q of[-1,1]){add(p,rbox(2.5,26,286,1),enamel,q*106,-80,0).rotation.z=-q*.5;add(p,rbox(196,26,2.5,1),enamel,0,-80,q*156).rotation.x=q*.5}
   for(const q of[-1,1])for(const z of[-1,1])wire(g,[[q*100,-44,z*150],[q*100,-94,z*140]],2)},
  dbl(g){const W=498,D=358;
-  for(const q of[-1,1]){add(g,box(W,1.4,16),steel,0,-.4,q*(D/2-8));add(g,box(12,1.4,D),steel,q*(W/2-6),-.4,0);add(g,box(1.4,74,D-22),steel,q*(W/2-8),-38,0);add(g,box(W-16,74,1.4),steel,0,-38,q*(D/2-11));add(g,rbox(W,5,5,1.5),bright,0,1.4,q*(D/2-3))}
-  add(g,box(W-18,1.4,D-24),enamel,0,-46,0);
-  // control panel hangs below the front rail
-  const pz=D/2-9;for(const q of[-1,1]){add(g,cyl(13,14,12,32),nylon,q*121,-52,pz+7).rotation.x=Math.PI/2;add(g,rbox(3,16,5,1),bright,q*121,-52,pz+13)}add(g,rbox(140,34,2,.8),bright,0,-55,pz+2);wire(g,[[-42,-52,pz+3],[-42,-62,pz+9],[42,-62,pz+9],[42,-52,pz+3]],2.4);
-  for(const q of[-1,1]){const c=q*121,b=new T.Group();b.position.x=c*k;g.add(b);
-   add(b,lathe([[16,-46],[30,-44],[58,-36],[62,-33]],64),inside);add(b,lathe([[18,-40],[42,-30],[46,-24],[42,-21],[0,-20]],64),bronze);for(const R of[14,24,34])add(b,new T.TorusGeometry(R*k,.9*k,8,48),cast,0,-20,0).rotation.x=Math.PI/2;
-   const y=6,rm=rust;for(const e of[-1,1]){wire(b,[[e*88,y,-150],[e*88,y,-70],[e*52,y,-32],[e*52,y,32],[e*88,y,70],[e*88,y,150]],2.8,rm,10);wire(b,[[0,y,e*150],[0,y,e*30]],2.8,rm);wire(b,[[-108,y-5,e*118],[108,y-5,e*118]],2.8,rm);wire(b,[[e*108,y-5,-118],[e*108,y-5,118]],2.8,rm);wire(b,[[e*108,y-5,0],[e*34,y,0]],2.8,rm);wire(b,[[-92,y-5,e*60],[92,y-5,e*60]],2.6,rm)}
-   flame(b,0,-17,0,44,44);
-   const f=new T.Group();b.add(f);gas.push(f);add(f,lathe([[0,0],[30,0],[42,-6],[49,-18],[50,-30],[50,-112],[45,-130],[30,-142],[12,-146]],56),mint,0,-78,40);add(f,rbox(26,12,18,2),gold,8,-230,40);wire(f,[[20,-230,40],[-50,-238,42],[-62,-190,60],[-60,-110,62],[-40,-76,60]],3.6,nylon,26)}
-  // folding windscreen
-  const back=add(g,sheet(outline(W-6,196,2),1.4),steel,0,100,-D/2+5);back.rotation.x=Math.PI/2;
-  for(const q of[-1,1]){const w=new T.Shape([[0,0],[0,192],[150,120],[250,120],[250,0]].map(([x,y])=>new T.Vector2(x,y))),G=new T.ExtrudeGeometry(w,{depth:1.2,bevelEnabled:false});G.scale(k,k,k);G.rotateY(-Math.PI/2);const m=add(g,G,steel,q*(W/2-6),4,-D/2+8);m.rotation.y=q*.28;
-   for(const y of[60,140])add(g,cyl(3,3,26,12),bright,q*(W/2-6),y,-D/2+9)}},
+  // aluminium body: a broad flat bar front and back, a slotted channel inside each, thin bars at the sides
+  for(const q of[-1,1]){add(g,rbox(W,3,36,.8),alu,0,-1.3,q*161);add(g,box(W-30,1.4,22),alu,0,-6,q*132.5);add(g,box(W-30,5,1.4),alu,0,-3.6,q*122);
+   add(g,rbox(15,3,287,.8),alu,q*(W/2-7.5),-1.5,0);add(g,box(1.4,74,D-22),steel,q*(W/2-4),-38,0);add(g,box(W-10,74,1.4),alu,0,-38,q*(D/2-11));
+   add(g,box(W-30,38,1.2),ink,0,-26,q*121);add(g,box(1.2,42,243),ink,q*(W/2-15.6),-24,0);
+   for(const x of[-1,1]){add(g,lathe([[0,1.2],[2.4,.9],[3.4,0]],18),bright,x*(W/2-7.5),.2,q*134);add(g,cyl(1.2,1.2,.4,6),dark,x*(W/2-7.5),1.3,q*134)}
+   for(const x of[-222,-14,14,222])add(g,rbox(10,.8,9,.3),dark,x,-5.1,q*132.5)}
+  add(g,box(W-28,1.4,243),ink,0,-46,0);add(g,box(W-70,1.4,52),coal,0,-43,92).rotation.x=-.12;
+  // front panel: two knobs and a plate with the carry handle
+  const pz=D/2-10;add(g,rbox(W-10,4,3,1),alu,0,-31,pz+1);
+  for(const q of[-1,1]){const x=q*118;add(g,cyl(10.5,11.5,13,36),nylon,x,-52,pz+7).rotation.x=Math.PI/2;add(g,cyl(13,13,1.4,36),nylon,x,-52,pz+1).rotation.x=Math.PI/2;const a=add(g,new T.TorusGeometry(.068,.007,6,24,4.2),bright,x,-52,pz+13.6);a.rotation.z=q>0?-1.2:.2;add(g,rbox(1.6,6,.8,.3),bright,x,-46,pz+13.8)}
+  add(g,rbox(144,35,2,.8),steel,0,-55,pz+1.6);add(g,box(84,17,.6),dark,0,-60,pz+2.8);wire(g,[[-40,-66,pz+3],[-36,-54,pz+8],[36,-54,pz+8],[40,-66,pz+3]],3,rodM,7);
+  for(const q of[-1,1]){const b=new T.Group();b.position.x=q*118*k;g.add(b);
+   // burner head: perforated blued ring, cap plate and a small copper dome, fed by a brass pipe
+   add(b,lathe([[0,-34],[30,-34],[45,-27],[47.5,-24],[47.5,-21],[46,-20.2],[29,-18.4],[27.5,-16.2],[26,-15.6],[0,-15.4]],72),blued);
+   const N=[[32.5,44],[36,50],[39.5,56],[43,60]],m=new T.InstancedMesh(new T.CircleGeometry(.0085,8),dark,210),o=new T.Object3D();let c=0;for(const[r,n]of N)for(let i=0;i<n;i++){const a=(i+(r%2?.5:0))/n*Math.PI*2;o.position.set(Math.cos(a)*r*k,(-18.55-(r-29)*.106+.35)*k,Math.sin(a)*r*k);o.rotation.x=-Math.PI/2;o.updateMatrix();m.setMatrixAt(c++,o.matrix)}b.add(m);
+   for(let i=0;i<8;i++){const a=(i+.5)/8*Math.PI*2;add(b,cyl(3.2,3.2,.5,16),dark,Math.cos(a)*21.5,-15.3,Math.sin(a)*21.5)}
+   add(b,lathe([[0,-10.8],[7,-11.2],[13,-12.6],[17,-15.4]],48),copper);add(b,cyl(2.4,2.4,1.4,16),dark,0,-10.4,0);
+   add(b,cyl(4,4,62,20),brass,0,-27,75).rotation.x=Math.PI/2;add(b,sheet(outline(46,26,7),1.4,.4),steel,0,-25,-49);add(b,cyl(2.6,2.6,1.4,14),bright,0,-24.4,-54);
+   // pot support: five bright rods, the outer two pinched toward the burner, on a wire frame open toward the middle
+   const y=5,u=y-5.2;for(const e of[-1,1]){wire(b,[[e*77,y,-138],[e*77,y,-52],[e*39,y,-11],[e*39,y,11],[e*77,y,52],[e*77,y,138]],2.6,rodM,9);wire(b,[[0,y,e*138],[0,y,e*33]],2.6);wire(b,[[-106,u-3,e*134],[-100,u,e*134],[100,u,e*134],[106,u-3,e*134]],2.6,rodM,5)}
+   wire(b,[[-q*106,u,-82],[q*112,u,-82],[q*112,u,82],[-q*106,u,82]],2.6,rodM,12);
+   // canister below, valve end down, with the hose looping round to it
+   const f=new T.Group();b.add(f);gas.push(f);const P=[[0,0],[34,0],[44,-3],[49,-10]];P.push([49,-112]);for(let i=1;i<=10;i++){const a=i/10*Math.PI/2;P.push([21+28*Math.cos(a),-112-28*Math.sin(a)])}P.push([14,-141],[13,-146],[0,-146]);
+   add(f,lathe(P,64),mint,0,-78,40);add(f,rbox(26,12,18,2),gold,8,-229,40);
+   wire(f,[[-34,-76,54],[-56,-92,56],[-60,-150,54],[-50,-205,48]],2.8,hose,30);wire(f,[[-50,-205,48],[-42,-228,44],[-18,-234,41],[0,-229,40]],4,nylon,14)}
+  // folding windscreen: back panel, and a wing hinged to each side
+  const back=add(g,sheet(outline(W-24,196,2),1.4),steel,0,100,-D/2+5);back.rotation.x=Math.PI/2;
+  for(const q of[-1,1]){const w=new T.Shape([[0,0],[0,186],[8,184],[232,112],[246,98],[246,0]].map(([x,y])=>new T.Vector2(x,y)));w.holes.push(slot(9,16,214,38),slot(9,16,214,62));const G=new T.ExtrudeGeometry(w,{depth:1.2,bevelEnabled:false});G.scale(k,k,k);G.rotateY(-Math.PI/2);const m=add(g,G,steel,q*(W/2-14),4,-D/2+8);m.rotation.y=q*.3;
+   for(const y of[52,112]){add(g,cyl(2.6,2.6,30,14),bright,q*(W/2-15),y,-D/2+9);add(g,rbox(20,28,1.6,.6),bright,q*(W/2-28),y,-D/2+6.6);for(const e of[-1,1])add(g,cyl(2,2,1,12),rivet,q*(W/2-30),y+e*8,-D/2+7.8).rotation.x=Math.PI/2}}},
  bbq(g){const W=498,D=358,H=112;
   for(const q of[-1,1]){add(g,box(W,1.4,15),bright,0,-.6,q*(D/2-7.5));add(g,box(15,1.4,D),bright,q*(W/2-7.5),-.6,0);add(g,box(W-14,H,1.4),bright,0,-H/2,q*(D/2-10));
    // end walls with a row of air holes
    const s=outline(D-22,H,2);for(let i=0;i<5;i++)for(const e of[-1,1])s.holes.push(hole(5,e*(28+i*24),-18));const m=add(g,sheet(s,1.4,0),bright,q*(W/2-10),-H/2,0);m.rotation.set(0,Math.PI/2,0);m.rotation.order='YXZ';m.rotation.x=Math.PI/2;
    add(g,rbox(10,10,D-40,2),steel,q*(W/2-24),10,0);add(g,rbox(W-40,7,7,2),bright,0,16,q*(D/2-24))}
-  add(g,box(W-16,1.4,D-22),steel,0,-H,0);
-  const f=outline(W-60,D-60,8);for(let x=-190;x<=190;x+=38)for(let z=-110;z<=110;z+=44)f.holes.push(hole(4.5,x,z));add(g,sheet(f,1.2,0),steel,0,-62,0);
+  add(g,box(W-16,1.4,D-22),ink,0,-H,0);
+  const f=outline(W-60,D-60,8);for(let x=-190;x<=190;x+=38)for(let z=-110;z<=110;z+=36.6)f.holes.push(hole((Math.round(x/38)+Math.round(z/36.6))%2?8:4,x,z));add(g,sheet(f,1.2,0),coal,0,-62,0);
   for(const q of[-1,1]){const n=add(g,new T.PlaneGeometry(2.28,3.06),net,q*115,18,0);n.rotation.x=-Math.PI/2;const c=q*115;for(const e of[-1,1]){wire(g,[[c-113,18,e*153],[c+113,18,e*153]],2.4);wire(g,[[c+e*113,18,-153],[c+e*113,18,153]],2.4)}}
   // crank that raises the coal tray
   add(g,cyl(6,6,16,20),bright,0,-74,D/2-2).rotation.x=Math.PI/2;add(g,rbox(9,48,3,1),bright,0,-94,D/2+6);add(g,cyl(6.5,6.5,64,20),alu,0,-114,D/2+36).rotation.x=Math.PI/2},
@@ -713,26 +735,40 @@ const top=new T.Group();scene.add(top);let shell=null, feet=null, legs=[], built
 function buildFrame(key){
  if(built==key)return;built=key;for(const g of[shell,feet])if(g){g.parent.remove(g);g.traverse(m=>m.geometry?.dispose())}
  shell=new T.Group();top.add(shell);feet=new T.Group();scene.add(feet);legs=[];
- const {w,d,h,slots}=FRAMES[key],col=key!='std4',LX=slots*UNIT/2,o=180,e=d/2,LZ=(o+e)/2,L=2*LX+36,q=shell;
+ const {w,d,h,slots}=FRAMES[key],col=key!='std4',LX=slots*UNIT/2,HX=LX-LEGIN,o=180,e=d/2,LZ=(o+e)/2,E=LX+(col?6:0),L=2*E,u=w/2-E,Z=e-(col?4.5:6.5),q=shell;
  // extruded rail: flat top, slot along the outer edge, ledge on the inner edge
- const c=new T.Shape([[o,-.6],[o+.6,0],[e-2,0],[e,-2],[e,-8],[e-5,-8],[e-5,-13],[e,-13],[e,-h+1],[e-1,-h],[o-8,-h],[o-8,-13.5],[o,-13.5]].map(([z,y])=>new T.Vector2(-z*k,y*k)));
+ const c=new T.Shape([[o,-.6],[o+.6,0],[e-2,0],[e,-2],[e,-8],[e-5,-8],[e-5,-13],[e,-13],[e,-h+1],[e-1,-h],[o-11,-h],[o-11,-13.5],[o-7,-13.5],[o-6.5,-14.3],[o-5.5,-14.3],[o-5,-13.5],[o,-13.5]].map(([z,y])=>new T.Vector2(-z*k,y*k)));
  const rail=new T.ExtrudeGeometry(c,{depth:L*k,bevelEnabled:false});rail.translate(0,0,-L*k/2);rail.rotateY(Math.PI/2);
  for(const s of[1,-1]){const m=add(q,rail,col?anod:alu);if(s<0)m.rotation.y=Math.PI;
   add(q,box(L,4.6,1),dark,0,-10.5,s*(e-4.4));
   for(const x of[-1,1]){const y=col?1.2:0;
-   if(col)add(q,sheet(outline(46,54,3),1.2),bright,x*(LX-2),y,s*LZ);
-   add(q,rbox(w/2-L/2+.5,h+1,e-o+4,3.5),nylon,x*(w/2+L/2)/2,-h/2+.2,s*(LZ-1.5));
-   add(q,cyl(5,5,.5,24),dark,x*LX,y+.1,s*LZ);
-   for(const a of[-1,1])for(const b of[-1,1])add(q,lathe([[0,.9],[2,.7],[3.2,0]],16),rivet,x*LX+a*11,y,s*LZ+b*14);
-   if(col&&(x>0)==(s>0))add(q,cyl(6,6,12,20),bright,x*(w/2+5),-h/2,s*LZ).rotation.z=Math.PI/2;
-   legs.push(add(feet,cyl(13,13,100,48),tube,x*LX,0,s*LZ));add(feet,foot,nylon,x*LX,0,s*LZ);
-   for(let i=0;i<18;i++){const a=i/18*Math.PI*2;add(feet,box(2,10,2),nylon,x*LX+Math.cos(a)*16,7,s*LZ+Math.sin(a)*16).rotation.y=-a}}}
- for(const x of[-1,1]){const b=w/2-LX-2;
-  if(col){add(q,rbox(b-12,h-4,2*o+8,2),steel,x*(LX+2+(b-12)/2),-h/2-1,0);add(q,rbox(12,h-2,2*o+8,3),nylon,x*(w/2-6),-h/2-1.5,0)}
-  else{add(q,rbox(b,h-2,2*o+8,3),nylon,x*(w/2+LX+2)/2,-h/2-1.2,0);add(q,rbox(20,4,2*o-42,1.8),nylon,x*(w/2-16),-1.6,0)}
-  for(const z of[-1,1])add(q,cyl(6,6,h,20),dark,x*(LX+4),-h/2-1.6,z*(o-16));
-  for(const z of[-1,1]){add(q,cyl(6.5,6.5,2,24),dark,x*(w/2-18),-.45,z*150);add(q,box(17,2,8),dark,x*(w/2-9),-.45,z*150)}}
+   if(col){ // steel plate folded over the end of the rail
+    const P=new T.Shape(),a=28.5,r=6;P.moveTo(a,-a);P.lineTo(a,a);P.lineTo(-a+r,a);P.absarc(-a+r,a-r,r,Math.PI/2,Math.PI);P.lineTo(-a,-a+r);P.absarc(-a+r,-a+r,r,Math.PI,Math.PI*1.5);P.closePath();const m=add(q,sheet(P,1.4,.4),satin,x*(E-a),y,s*(e-7-a));if(x<0)m.rotation.y=Math.PI}
+   // the leg's bolt fills the hole, with four rivets round it
+   add(q,cyl(7.6,7.6,.4,32),dark,x*HX,y+.05,s*LZ);add(q,lathe([[0,1.7],[4,1.5],[6.2,.7],[6.6,0]],32),bright,x*HX,y,s*LZ);
+   for(const a of[-1,1])for(const b of[-1,1])add(q,lathe([[0,1.3],[1.8,1.1],[3,.5],[3.4,0]],18),bright,x*HX+a*(col?15.5:b>0?13.6:19),y,s*(LZ+b*(col?14:15)));
+   legs.push(add(feet,cyl(13,13,100,48),tube,x*HX,0,s*LZ));add(feet,foot,nylon,x*HX,0,s*LZ);
+   for(let i=0;i<18;i++){const a=i/18*Math.PI*2;add(feet,box(2,10,2),nylon,x*HX+Math.cos(a)*16,7,s*LZ+Math.sin(a)*16).rotation.y=-a}}}
+ // end pieces, drawn once with x running outward from the end of the rails
+ const prism=(s,y0,y1,b,mat,G)=>add(G,sheet(s,y0-y1,b),mat,0,y0,0);
+ // open-sided pocket round each hole for an extension table's hook
+ const bay=(s,z,r,c,U)=>{s.lineTo(U,z-r);s.lineTo(c,z-r);s.absarc(c,z,r,-Math.PI/2,Math.PI/2,true);s.lineTo(U,z+r)};
+ for(const x of[-1,1]){const G=new T.Group();q.add(G);G.position.x=x*E*k;if(x<0)G.rotation.y=Math.PI;
+  if(!col){const s=cut=>{const s=new T.Shape(),r=7;s.moveTo(.3,-Z);s.lineTo(u-r,-Z);s.absarc(u-r,-Z+r,r,-Math.PI/2,0);if(cut)for(const z of[-1,1])bay(s,z*150,14,u-14,u);s.lineTo(u,Z-r);s.absarc(u-r,Z-r,r,0,Math.PI/2);s.lineTo(.3,Z);s.closePath();return s};
+   prism(s(true),1.2,-6,1.6,cast2,G);prism(s(),-4.6,-21,.2,cast2,G);prism(s(),-21,-h-1,1.4,cast2,G);
+   for(const z of[-1,1]){add(G,cyl(6,6,.5,28),nylon,u-15,-4.4,z*150);add(G,cyl(4,4,.6,24),dark,u-15,-4.1,z*150);add(G,lathe([[0,1.4],[4,1.4],[5,.8],[5.2,0]],24),nylon,u-10,1.2,z*(Z-10));add(G,cyl(1.8,1.8,.4,6),dark,u-10,2.6,z*(Z-10))}}
+  else{const i=14,N=134,r=10,H=h-1; // steel channel, narrow at the corners where the black castings sit
+   const s=new T.Shape();s.moveTo(.3,-Z);s.lineTo(i,-Z);s.lineTo(i,-N-r);s.absarc(i+r,-N-r,r,Math.PI,Math.PI/2,true);s.lineTo(u,-N);s.lineTo(u,N);s.lineTo(i+r,N);s.absarc(i+r,N+r,r,-Math.PI/2,-Math.PI,true);s.lineTo(i,Z);s.lineTo(.3,Z);s.closePath();prism(s,1.2,-H,1,satin,G);
+   for(const z of[-1,1]){const V=new T.Group();G.add(V);if(z>0)V.scale.z=-1; // sheet() draws +y toward -z
+    const b=cut=>{const s=new T.Shape(),U=u+.6,c=i+.4,v=22.5;s.moveTo(c,Z+1.5);s.lineTo(c,N+r+.4);s.absarc(c+r,N+r+.4,r,Math.PI,Math.PI*1.5);if(cut)bay(s,150,10,u-12,U);else s.lineTo(U,N+.4);s.lineTo(U,164);s.lineTo(v,193);s.lineTo(v,Z-4.5);s.absarc(v-6,Z-4.5,6,0,Math.PI/2);s.closePath();return s};
+    prism(b(true),.4,-6,.8,cast2,V);prism(b(),-5,-H,.8,cast2,V);prism(new T.Shape([[.3,Z],[i+1,Z],[i+1,Z+1.5],[.3,Z+1.5]].map(p=>new T.Vector2(...p))),-.4,-H,.3,cast2,V);
+    add(V,cyl(4.2,4.2,.6,24),dark,u-12,-4.8,-150);
+    // locking knob on its spring
+    const y=-h/2+.5,K=-LZ,turn=m=>{m.rotation.z=-Math.PI/2;return m};for(const a of[24,26,28]){const t=add(V,new T.TorusGeometry(.054,.005,6,28),bright,a,y,K);t.rotation.y=Math.PI/2}
+    turn(add(V,cyl(3.4,3.4,8,20),steel,25,y,K));turn(add(V,cyl(7,7,6,32),bright,31,y,K));const S=new T.Shape(Array.from({length:112},(_,n)=>{const a=n/112*Math.PI*2,R=n%2?10.4:9.6;return new T.Vector2(Math.cos(a)*R,Math.sin(a)*R)}));turn(add(V,sheet(S,5,.4),bright,39,y,K));
+    const d=add(V,lathe([[0,1.6],[2.4,1.2],[3.6,0]],20),bright,22.6,y,-Z+9);d.rotation.z=-Math.PI/2}}}
 }
+const cast2=M(0x131516,.1,.44), satin=M(0xb4b7b7,1,.4,{roughnessMap:brush});
 const anod=M(0x24282a,.75,.45);
 
 // ---------- parts in the scene ----------
@@ -753,7 +789,7 @@ const showNoGo=on=>{const z=on?blocked(S):[];noGo.forEach((m,i)=>{m.visible=!!z[
 // small pictures for the tray, rendered from the same models
 {const sc=new T.Scene();sc.environment=scene.environment;const l=new T.DirectionalLight(0xfff1dc,2);l.position.set(-6,14,9);sc.add(l);const c=new T.PerspectiveCamera(24,1.6,.1,100),dir=new T.Vector3(-.75,.8,1).normalize();
  R.setPixelRatio(1);R.setSize(224,140,false);R.toneMappingExposure=.95;
- for(const kd in PARTS){const V0=PARTS[kd].view,g=groupOf(kd+'1'),hide=[...gas,...flames].filter(f=>f.visible);hide.forEach(f=>f.visible=false);g.visible=true;sc.add(g);g.position.set(0,0,-(V0?.[2]||0));
+ for(const kd in PARTS){const V0=PARTS[kd].view,g=groupOf(kd+'1'),hide=gas.filter(f=>f.visible);hide.forEach(f=>f.visible=false);g.visible=true;sc.add(g);g.position.set(0,0,-(V0?.[2]||0));
   const V=PARTS[kd].view,rad=V?V[1]:Math.hypot(PARTS[kd].u*1.25,1.79,PARTS[kd].tall?.9:0),y=V?V[0]:PARTS[kd].tall?.7:-.3;c.position.copy(dir).multiplyScalar(rad/Math.sin(12*Math.PI/180)*.8);c.position.y+=y;c.lookAt(0,y,0);
   R.render(sc,c);const im=new Image();im.alt='';im.draggable=false;im.src=R.domElement.toDataURL();$('t-'+kd).firstChild.replaceWith(im);
   hide.forEach(f=>f.visible=true);g.visible=false;top.add(g)}
@@ -900,7 +936,7 @@ const shape=()=>S.h+S.f+[...new Set(S.edge.filter(e=>!isTable(e.id)).map(e=>e.si
 sync=()=>{buildFrame(S.f);const live=new Set(parts(S));for(const id of live)groupOf(id);
   for(const[id,g]of ids){const on=live.has(id);if(id==drag?.id)continue;if(on&&!g.visible)g.userData.row=null;g.visible=on}
   for(const e of S.tta){pose(groupOf(e.id),e);if(e.un)pose(groupOf(e.un.id),{r:e.un.r});for(const o of e.on)pose(groupOf(o.id),o)}
-  for(const f of gas){f.visible=S.gas;f.position.z=f.parent.userData.id?(FRAMES[S.f].d-508)/2*k:0}for(const f of flames)f.visible=S.lit;
+  for(const f of gas){f.visible=S.gas;f.position.z=f.parent.userData.id?(FRAMES[S.f].d-508)/2*k:0}
   if(!drag&&shape()!=last){const t=last.slice(0,3)!=shape().slice(0,3);last=shape();if(view)frameView(view);else if(t){C.target.y=(S.h*k+rise())*.5;C.update()}}need=true};
 sync();
 const still=matchMedia('(prefers-reduced-motion:reduce)');
@@ -941,6 +977,6 @@ view='v3';tick();
  const up=c=>()=>{clearTimeout(hold);if(t?.go){startTrayDrag.end(c);setTimeout(()=>skip=false)}t=null};addEventListener('pointerup',up());addEventListener('pointercancel',up(true));
  tr.addEventListener('click',e=>{const b=e.target.closest('.tiles button');if(b&&!skip)addPart(b.dataset.k);skip=false});tr.addEventListener('dragstart',e=>e.preventDefault())}
 
-const boot=d=>{let s=d;if(!s?.order)try{s=JSON.parse(localStorage.getItem('igt-build-v2'))}catch{}
+const boot=d=>{let s=d;if(!s?.order)try{s=JSON.parse(localStorage.getItem('igt-build-v2'));if(!localStorage.getItem('igt-lamp')){localStorage.setItem('igt-lamp','1');if(s?.tta)s.tta=s.tta.map(e=>kind(e.id)=='lantern'&&e.r==2?{...e,r:aimR(s,e)}:e);localStorage.setItem('igt-build-v2',JSON.stringify(s))}}catch{}
   const[b,t]=openLink(clean(s||{}));S=b;panel();say();try{start3d()}catch(e){console.error(e);const m=$('msg');if(m)m.textContent='This browser could not start the 3D view. The parts list still works.'}if(t)say(t,9000)};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
