@@ -208,8 +208,8 @@ $('copy').onclick=async()=>{const L=lines(),t=L.map(r=>r[1]==null?`${r[0]}: not 
 
 
 // ---------- light and dark ----------
-const root=document.documentElement,isDark=()=>root.dataset.theme=='dark';let paintTheme=()=>{};
-const themed=()=>{$('dark').setAttribute('aria-checked',isDark());paintTheme()};
+const root=document.documentElement,isDark=()=>root.dataset.theme=='dark';
+const themed=()=>{$('dark').setAttribute('aria-checked',isDark())};
 $('dark').onclick=()=>{const t=isDark()?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('igt-theme',t)}catch{}};
 new MutationObserver(themed).observe(root,{attributeFilter:['data-theme']});themed();
 
@@ -236,8 +236,6 @@ scene.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(R),.03).
 const sun=new T.DirectionalLight(0xfff1dc,1.7);sun.position.set(-7,17,8);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;sun.shadow.radius=5;
 Object.assign(sun.shadow.camera,{left:-10,right:10,top:11,bottom:-9,near:1,far:45});scene.add(sun);
-const floor=new T.Mesh(new T.PlaneGeometry(200,200),new T.ShadowMaterial({opacity:.36,color:0x04140d}));
-floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
 
 // textures
 const tex=(w,h,draw,rep)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;if(rep)t.repeat.set(...rep);return t};
@@ -568,7 +566,6 @@ sync=()=>{buildFrame(S.f);const live=new Set(parts(S));for(const id of live)grou
   if(!drag&&shape()!=last){const t=last.slice(0,3)!=shape().slice(0,3);last=shape();if(view)frameView(view);else if(t){C.target.y=S.h*k*.5;C.update()}}need=true};
 sync();
 const still=matchMedia('(prefers-reduced-motion:reduce)');
-paintTheme=()=>{const d=isDark();floor.material.opacity=d?.5:.17;floor.material.color.set(d?0x000000:0x14181c);need=true};paintTheme();
 function tick(){const e=still.matches?1:.2,to=(a,b)=>{const d=b-a;if(Math.abs(d)<.001)return b;need=true;return a+d*e};
   H=to(H,S.h*k);lift=to(lift,S.lids?1:0);
   const hg=S.hang&&ids.get(S.hang.id), Z=new T.Vector3(), place=(g,r,x,y,base,z=0,turn=0)=>{g.rotation.y=turn;const l=g.userData.l;if(g.userData.row===null)l.set(x,y+(r=='hang'?-.5:.6),z);else if(g.userData.row!=r)l.copy(g.position).sub(base);g.userData.row=r;l.set(to(l.x,x),to(l.y,y),to(l.z,z));g.position.copy(base).add(l)};
