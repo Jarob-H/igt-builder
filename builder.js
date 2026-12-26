@@ -24,6 +24,15 @@ const PARTS={
   extS:{name:'Sliding Extension Short',u:0,price:54.95,url:'iron-grill-bamboo-sliding-regular-ck-153tr',edge:422,sides:['front','back'],minSlots:3,view:[-.1,2.3,1.1]},
   hanger:{name:'Stainless Box Hanger',u:0,price:54.95,url:'igt-joint-hanger-set-ck-143',edge:340,sides:['left','right','front','back'],minSlots:2,view:[-.1,2,.8]},
   paper:{name:'Paper Towel Holder',u:0,price:41.95,url:'https://korogi.co/products/paper-towel-holder-for-igt',edge:320,sides:['left','right','front','back'],minSlots:2,view:[-.6,2,.7]},
+  tabL:{name:'Bamboo Table Long',u:0,price:215.95,url:'igt-bamboo-table-long-ck-117tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,6,5.4]},
+  tabR:{name:'Bamboo Table Regular',u:0,price:194.95,url:'igt-bamboo-table-regular-ck-116tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5,4.2]},
+  tabLL:{name:'Bamboo Table Long Light',u:0,price:259.95,url:'bamboo-igt-table-long-light',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,6,5.4]},
+  tabRL:{name:'Bamboo Table Regular Light',u:0,price:219.95,url:'bamboo-igt-table-regular-light',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5,4.2]},
+  cornL:{name:'Bamboo Left Corner',u:0,price:159.95,url:'igt-bamboo-l-corner-ck-118tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,3.4,2.4]},
+  cornR:{name:'Bamboo Right Corner',u:0,price:159.95,url:'igt-bamboo-r-corner-ck-119tr',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,3.4,2.4]},
+  angL:{name:'Bamboo Left Angle',u:0,price:132.26,url:'bamboo-left-igt-open-table',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5.6,4]},
+  angR:{name:'Bamboo Right Angle',u:0,price:132.26,url:'bamboo-right-igt-open-table',edge:496,sides:['right','left','front','back'],minSlots:2,view:[-.3,5.6,4]},
+  adjust:{name:'IGT Height Adjuster',u:0,price:49.95,url:'igt-height-adjuster-ck-151',adj:1,view:[-1.4,2,0]},
   // Table Top Architect: stands sit on clamps, the rest clips to a stand's shaft (half trays also fit the frame and the rack)
   uframe:{name:'TTA Unit Frame',u:0,price:44.95,url:'tta-unit-frame',stand:1,at:[-162.5,162.5],view:[1.5,3.4,-.2]},
   lantern:{name:'TTA Lantern Hanger',u:0,price:49.95,url:'copy-of-tta-lantern-hanger',stand:1,at:[0],view:[3.4,4.8,-.2]},
@@ -72,12 +81,13 @@ const EMPTY={f:'std4',h:830,order:norm(gaps(8)),hang:null,cov:{},edge:[],tta:[],
 const row=(s,r)=>r=='top'?s.order:s.hang?.[r];
 const withRow=(s,r,o)=>r=='top'?{...s,order:o}:{...s,hang:{...s.hang,[r]:o}};
 const rowsOf=s=>['top','up','low'].filter(r=>row(s,r));
-const parts=s=>[...rowsOf(s).flatMap(r=>row(s,r).filter(i=>!isGap(i))),...Object.values(s.cov),...(s.hang?[s.hang.id]:[]),...s.edge.flatMap(e=>e.box?[e.id,e.box]:[e.id]),...s.tta.flatMap(ttaIds)];
+const parts=s=>[...rowsOf(s).flatMap(r=>row(s,r).filter(i=>!isGap(i))),...Object.values(s.cov),...(s.hang?[s.hang.id]:[]),...s.edge.flatMap(e=>[e.id,...(e.box?[e.box]:[]),...(e.ch||[])]),...s.tta.flatMap(ttaIds)];
 const rowOf=(s,id)=>rowsOf(s).find(r=>row(s,r).includes(id));
 const prune=s=>({...s,cov:Object.fromEntries(Object.entries(s.cov).filter(([m])=>rowOf(s,m)))});
 // lift a part out of the build; a tray resting on a mesh tray stays with it
-const take=(s,id)=>{if(s.tta.some(e=>ttaIds(e).includes(id)))return ttaTake(s,id);const r=rowOf(s,id);if(r)return withRow(s,r,without(row(s,r),id));if(s.hang?.id==id)return{...s,hang:null};if(s.edge.some(e=>e.id==id||e.box==id))return{...s,edge:s.edge.filter(e=>e.id!=id).map(e=>e.box==id?{...e,box:null}:e)};return{...s,cov:Object.fromEntries(Object.entries(s.cov).filter(([,t])=>t!=id))}};
-const isTta=kd=>!!(PARTS[kd].stand||PARTS[kd].clip);
+const take=(s,id)=>{if(s.tta.some(e=>ttaIds(e).includes(id)))return ttaTake(s,id);{const e=s.edge.find(e=>e.ch?.includes(id));if(e)return{...s,edge:s.edge.map(q=>q==e?{...e,ch:e.ch.slice(0,e.ch.indexOf(id))}:q)}} // what hooks on after it comes along
+  const r=rowOf(s,id);if(r)return withRow(s,r,without(row(s,r),id));if(s.hang?.id==id)return{...s,hang:null};if(s.edge.some(e=>e.id==id||e.box==id))return{...s,edge:s.edge.filter(e=>e.id!=id).map(e=>e.box==id?{...e,box:null}:e)};return{...s,cov:Object.fromEntries(Object.entries(s.cov).filter(([,t])=>t!=id))}};
+const isTta=kd=>!!(PARTS[kd].stand||PARTS[kd].clip||PARTS[kd].adj);
 const accepts=(r,kd)=>!isTta(kd)&&!PARTS[kd].hang&&!PARTS[kd].edge&&(r=='top'||RACKABLE.includes(kd));
 const bare=s=>rowsOf(s).flatMap(r=>row(s,r).filter(i=>isMesh(i)&&!s.cov[i]));
 const maxHx=f=>FRAMES[f].slots*2-4, hangX=(s,hx=s.hang.hx)=>-FRAMES[s.f].slots*UNIT/2+hx*UNIT/2+UNIT;
@@ -105,7 +115,7 @@ const canisters=s=>{const p=layout(s.order);return s.order.filter(i=>kind(i)=='b
 const blocked=s=>canisters(s).map(b=>[b-87,b+57]);
 const hitsFuel=(s,w,p)=>blocked(s).some(([l,r])=>p+w/2>l+.01&&p-w/2<r-.01);
 const NOFUEL='The flat burner\'s fuel canister clips to the front rail there.';
-function freeP(s,kd,side,x,exact){const w=PARTS[kd].edge,lim=(sideLen(s.f,side)-w)/2;if(lim<0)return null;if(side=='left'||side=='right')return s.edge.some(e=>e.side==side)?null:0;
+function freeP(s,kd,side,x,exact){const w=PARTS[kd].edge,lim=(sideLen(s.f,side)-w)/2;if(lim<-1)return null;if(side=='left'||side=='right')return s.edge.some(e=>e.side==side)?null:0;
   const on=s.edge.filter(e=>e.side==side),c=[-lim,lim];if(exact)c.push(x);for(let q=-lim;q<=lim;q+=12.5)c.push(q);for(const e of on)for(const d of[-1,1])c.push(e.p+d*(PARTS[kind(e.id)].edge+w)/2);if(side=='front')for(const[l,r]of blocked(s))c.push(l-w/2,r+w/2);
   const ok=c.filter(q=>Math.abs(q)<=lim+.01&&on.every(e=>Math.abs(e.p-q)>=(PARTS[kind(e.id)].edge+w)/2-.01)&&(side!='front'||!hitsFuel(s,w,q)));
   return ok.length?ok.reduce((m,q)=>Math.abs(q-x)<Math.abs(m-x)?q:m):null}
@@ -113,7 +123,45 @@ function freeP(s,kd,side,x,exact){const w=PARTS[kd].edge,lim=(sideLen(s.f,side)-
 function attach(s,item,side,x){const kd=kind(item.id);if(FRAMES[s.f].slots<PARTS[kd].minSlots)return null;const p=freeP(s,kd,side,x);if(p!=null)return[...s.edge,{...item,side,p}];
   if(side=='left'||side=='right')return null;const all=[...s.edge.filter(e=>e.side==side),{...item,side,p:x}].sort((a,b)=>PARTS[kind(b.id)].edge-PARTS[kind(a.id)].edge||a.p-b.p);
   let n={...s,edge:s.edge.filter(e=>e.side!=side)};for(const e of all){const q=freeP(n,kind(e.id),side,-9999);if(q==null)return null;n={...n,edge:[...n.edge,{...e,p:q}]}}return n.edge}
-const spotFor=(s,kd,id='x0')=>{const item={id:id=='x0'?kd+'0':id,box:null};for(const near of[true,false])for(const side of PARTS[kd].sides){if(near&&freeP(s,kd,side,0)==null)continue;const e=attach(s,item,side,0);if(e)return e}return null};
+// ---------- extension tables ----------
+// A table hooks onto one end or one rail of the frame and stands on two legs at its far edge, where the next table can hook on.
+// It is an S.edge entry with two extras: low (hung one height down on a pair of height adjusters) and ch (the tables hooked on after it).
+// Outlines in mm: x runs along the hook edge, z away from it. out is where the next table goes: x, z and how far it turns.
+const A8=Math.PI/8, GAP=9;
+const quarter=q=>[[q*248,0],...Array.from({length:17},(_,i)=>{const a=i/16*Math.PI/2;return[q*(248-496*Math.cos(a)),496*Math.sin(a)]}).reverse()];
+const slant=q=>{const c=Math.cos(A8),s=Math.sin(A8);return[[-q*264,0],[q*264,0],[q*(264-s*975),c*975],[q*(-264-s*571),c*571]]};
+const longT=d=>({pts:[[-248,0],[248,0],[248,d],[-248,d]],out:[0,d,0]});
+const TABLE={tabL:longT(1096),tabR:longT(846),tabLL:longT(1096),tabRL:longT(846),cornL:{pts:quarter(1),out:[248,248,Math.PI/2],curved:1},cornR:{pts:quarter(-1),out:[-248,248,-Math.PI/2],curved:1},
+  angL:{pts:slant(1),out:[-(Math.sin(A8)*773),Math.cos(A8)*773,-Math.PI/4]},angR:{pts:slant(-1),out:[Math.sin(A8)*773,Math.cos(A8)*773,Math.PI/4]}};
+const ADJUST={name:'IGT Height Adjuster',price:49.95,url:'igt-height-adjuster-ck-151'}, DOWN={830:660,660:400,400:300};
+const isTable=id=>!!TABLE[kind(id)], drop=(s,e)=>e.low?s.h-DOWN[s.h]:0;
+const SIDE_T={front:0,right:Math.PI/2,back:Math.PI,left:-Math.PI/2};
+const from=(b,[x,z,t])=>({x:b.x+x*Math.cos(b.t)+z*Math.sin(b.t),z:b.z-x*Math.sin(b.t)+z*Math.cos(b.t),t:b.t+t});
+const hookAt=(s,e)=>{const F=FRAMES[s.f],W=F.w/2,D=F.d/2;return{...(e.side=='front'?{x:e.p,z:D}:e.side=='back'?{x:e.p,z:-D}:e.side=='right'?{x:W,z:e.p}:{x:-W,z:e.p}),t:SIDE_T[e.side]}};
+// where each table of a row stands: [{id,x,z,t}], then the open end
+function rowAt(s,e,b=hookAt(s,e)){const out=[];for(const id of[e.id,...(e.ch||[])]){const h=from(b,[0,GAP,0]);out.push({id,...h});b=from(h,TABLE[kind(id)].out)}out.end=b;return out}
+const hull=(q,shrink=.985)=>{const P=TABLE[kind(q.id)].pts,cx=P.reduce((a,p)=>a+p[0],0)/P.length,cz=P.reduce((a,p)=>a+p[1],0)/P.length;return P.map(([x,z])=>{const w=from(q,[cx+(x-cx)*shrink,cz+(z-cz)*shrink,0]);return[w.x,w.z]})};
+// do two convex outlines overlap?
+function cross2(A,B){for(const P of[A,B])for(let i=0;i<P.length;i++){const[a,b]=P[i],[c,d]=P[(i+1)%P.length],nx=d-b,nz=a-c;if(!nx&&!nz)continue;const f=Q=>{let lo=1/0,hi=-1/0;for(const[x,z]of Q){const v=x*nx+z*nz;lo=Math.min(lo,v);hi=Math.max(hi,v)}return[lo,hi]},[l,h]=f(A),[m,n]=f(B);if(h<=m||n<=l)return false}return true}
+const rect=(x0,x1,z0,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+// tables must stay clear of each other, the frame and whatever else is on its edge
+function tablesFit(s){const T=s.edge.filter(e=>isTable(e.id));if(!T.length)return true;if(T.some(e=>e.low&&!DOWN[s.h]))return false;
+  const F=FRAMES[s.f],W=F.w/2,D=F.d/2,fix=[rect(-W+4,W-4,-D+4,D-4)],all=[];
+  for(const e of s.edge)if(!isTable(e.id)){const k=kind(e.id),w=PARTS[k].edge/2-2,o=k[0]=='e'?218:174;fix.push(e.side=='front'?rect(e.p-w,e.p+w,D,D+o):e.side=='back'?rect(e.p-w,e.p+w,-D-o,-D):e.side=='right'?rect(W,W+o,e.p-w,e.p+w):rect(-W-o,-W,e.p-w,e.p+w))}
+  for(const[l,r]of blocked(s))fix.push(rect(l,r,D,D+110));
+  for(const e of T)rowAt(s,e).forEach((q,i)=>all.push({P:hull(q),e:e.id,i}));
+  return!all.some((a,i)=>fix.some(f=>cross2(a.P,f))||all.some((b,j)=>j>i&&cross2(a.P,b.P)))}
+// hook a table onto the open end of a row
+const chainOn=(s,e,ids)=>{const n={...s,edge:s.edge.map(q=>q==e?{...q,ch:[...(q.ch||[]),...ids]}:q)};return tablesFit(n)?n:null};
+function tableAdd(s,id){const T=s.edge.filter(e=>isTable(e.id)),on=T.find(e=>e.id==sel||e.ch?.includes(sel));if(on){const n=chainOn(s,on,[id]);if(n)return n}
+  const e=spotFor(s,kind(id),id);if(e)return{...s,edge:e};for(const t of T){const n=chainOn(s,t,[id]);if(n)return n}return null}
+const lowable=(s,e)=>isTable(e.id)&&!e.low&&!!DOWN[s.h], lower=(s,e,low)=>({...s,edge:s.edge.map(q=>q==e?{...q,low}:q)});
+const adjustable=s=>s.edge.find(e=>lowable(s,e)&&(e.id==sel||e.ch?.includes(sel)))||s.edge.findLast(e=>lowable(s,e));
+const adjustWhy=s=>!s.edge.some(e=>isTable(e.id))?'The height adjuster hangs an extension table lower. Add a table first.':!DOWN[s.h]?'The frame is already at the lowest height.':'Every table is already lowered. It goes down one height at a time.';
+// each table needs a pair of legs at its own height
+const tableCost=s=>s.edge.filter(e=>isTable(e.id)).reduce((a,e)=>a+(1+(e.ch?.length||0))*LEGS[e.low?DOWN[s.h]:s.h][1]+(e.low?ADJUST.price:0),0);
+
+const spotFor=(s,kd,id='x0')=>{const item={id:id=='x0'?kd+'0':id,box:null};for(const near of[true,false])for(const side of PARTS[kd].sides){if(near&&freeP(s,kd,side,0)==null)continue;const e=attach(s,item,side,0);if(e&&tablesFit({...s,edge:e}))return e}return null};
 // move everything on the edge to a frame of another size; null when it doesn't fit
 const refit=(s,f)=>{let n={...s,f,edge:[]};for(const e of s.edge){const kd=kind(e.id);if(FRAMES[f].slots<PARTS[kd].minSlots)return null;const p=freeP(n,kd,e.side,e.p);if(p==null)return null;n={...n,edge:[...n.edge,{...e,p}]}}return n.edge};
 // slide front attachments clear of the canisters after the row changes; null when one has nowhere to go
@@ -140,9 +188,9 @@ function shapesOf(s,e){const kd=kind(e.id),q=e.side=='front'?1:-1,D=FRAMES[s.f].
   for(const x of PARTS[kd].at){disc('clamp',x,zc,18,CLOW,CTOP);box('clamp',x-28,x+28,D-6,D+15,-55,30)}
   const tray=(n,r,up)=>{const[a,b]=dirOf(r);disc(n,a*55,zc+b*55,100,up?38:-74,up?62:-52)};
   if(kd=='side')tray(e.id,e.r,e.up);if(e.un)tray(e.un.id,e.un.r,false);
-  if(kd=='uframe'){box('low',-166,166,zc-6,zc+6,-118,CLOW);for(const x of PARTS.uframe.at)disc('shaft',x,zc,5,CTOP,380);
+  if(kd=='uframe'){box('low',-166,166,zc-6,zc+6,-118,CLOW);box('bar',-166,166,zc-5,zc+5,380,396);for(const x of PARTS.uframe.at)disc('shaft',x,zc,5,CTOP,380);
     e.g.forEach((t,i)=>{if(t){const y=CTOP+GROOVE[i];box(t,-178,178,zc-59,zc+59,y-PARTS[kind(t)].half_,y+8)}})}
-  if(kd=='lantern')disc('shaft',0,zc,5,CTOP,380);
+  if(kd=='lantern')disc('shaft',0,zc,5,CTOP,400);
   if(kd=='screen')box('panel',-380,380,zc-20,zc-14,3,228);
   for(const o of e.on){const x=PARTS[kd].at[o.s],y=CTOP+GROOVE[o.g];if(kind(o.id)=='cyl')disc(o.id,x,zc,34,y,y+110);else{const[a,b]=dirOf(o.r);disc(o.id,x+a*90,zc+b*90,63,y-9,y+9);disc(o.id,x,zc,12,y-10,y+10)}}
   return out}
@@ -150,12 +198,14 @@ const STOVES=['burner','grill','dbl','bbq'];
 function solids(s){const F=FRAMES[s.f],D=F.d/2,W=F.w/2,out=[],box=(x0,x1,z0,z1,y0,y1)=>out.push({x0,x1,z0,z1,y0,y1}),L=layout(s.order);
   for(const i of s.order)if(!isGap(i)){const k=kind(i),w=units(i)*UNIT/2-2,st=STOVES.includes(k);box(L[i]-w,L[i]+w,-176,176,st||['box','deep','deepH'].includes(k)?-140:-52,st?90:2)}
   if(s.hang){const x=hangX(s),w=PARTS[kind(s.hang.id)].half;box(x-w,x+w,-184,184,-460,-5)}
-  for(const e of s.edge){const k=kind(e.id),w=PARTS[k].edge/2,ext=k[0]=='e',o=ext?222:178,y0=ext?-22:-175,q=e.side=='front'||e.side=='right'?1:-1;
+  for(const e of s.edge){if(isTable(e.id)){const y=-drop(s,e);for(const q of rowAt(s,e))out.push({P:hull(q,1),y0:y-24,y1:y+4});const h=hookAt(s,e);for(const x of[-150,150]){const w=from(h,[x,2,0]);out.push({cx:w.x,cz:w.z,R:18,y0:e.low?-345:-26,y1:8})}continue}
+   const k=kind(e.id),w=PARTS[k].edge/2,ext=k[0]=='e',o=ext?222:178,y0=ext?-22:-175,q=e.side=='front'||e.side=='right'?1:-1;
     if(e.side=='front'||e.side=='back')box(e.p-w,e.p+w,q*D-(q<0?o:0),q*D+(q>0?o:0),y0,6);else box(q*W-(q<0?o:0),q*W+(q>0?o:0),e.p-w,e.p+w,y0,6)}
   for(const[l,r]of blocked(s))box(l,r,D-34,D+115,-260,26);
   const X=F.slots*UNIT/2,Z=(180+D)/2;for(const x of[-X,X])for(const z of[-Z,Z])out.push({cx:x,cz:z,R:16,y0:-900,y1:-25});
   return out}
 function touch(a,b){if(Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)<=1)return false;
+  if(a.P||b.P){const f=q=>q.P||(q.R?Array.from({length:12},(_,i)=>[q.cx+Math.cos(i*Math.PI/6)*(q.R-1),q.cz+Math.sin(i*Math.PI/6)*(q.R-1)]):rect(q.x0+1,q.x1-1,q.z0+1,q.z1-1));return cross2(f(a),f(b))}
   if(a.R&&b.R)return Math.hypot(a.cx-b.cx,a.cz-b.cz)<a.R+b.R-1;
   if(a.R||b.R){const[d,t]=a.R?[a,b]:[b,a];return Math.hypot(d.cx-Math.max(t.x0,Math.min(t.x1,d.cx)),d.cz-Math.max(t.z0,Math.min(t.z1,d.cz)))<d.R-1}
   return Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>1&&Math.min(a.z1,b.z1)-Math.max(a.z0,b.z0)>1}
@@ -164,7 +214,7 @@ const reach=(f,kd)=>FRAMES[f].slots*UNIT/2-36-Math.max(...PARTS[kd].at);
 function clear(s,e,around){const kd=kind(e.id);if(Math.abs(e.p)>reach(s.f,kd)+.01||(kd=='side'&&e.up&&!TOPR.includes(e.r)))return false;
   if(e.g.some((t,i)=>t&&CTOP+GROOVE[i]<PARTS[kind(t)].half_)||e.on.some(o=>kind(o.id)=='cyl'&&o.g>2))return false; // the manual keeps the cylinder stand off the top groove
   const me=shapesOf(s,e);for(const m of me)if(around.some(b=>touch(m,b)))return false;
-  const own=me.filter(m=>!['clamp','shaft','low'].includes(m.n));return!own.some((m,i)=>own.some((b,j)=>j>i&&b.n!=m.n&&touch(m,b)))}
+  const own=me.filter(m=>!['clamp','shaft','low','bar'].includes(m.n));return!own.some((m,i)=>own.some((b,j)=>j>i&&b.n!=m.n&&touch(m,b)))}
 const around=(s,id)=>[...solids(s),...s.tta.filter(e=>e.id!=id).flatMap(e=>shapesOf(s,e))];
 // turn side trays until the stand fits; returns the stand or null
 function turned(s,e,A){const ra=kind(e.id)=='side'?[e.r,...(e.up?TOPR:ANYR)]:[e.r],rb=e.un?[e.un.r,...ANYR]:[0];for(const r of ra)for(const u of rb){const n={...e,r,un:e.un&&{...e.un,r:u}};if(clear(s,n,A))return n}return null}
@@ -223,36 +273,38 @@ function ttaClick(ev){const li=ev.target.closest('li[data-id]');if(!li)return;co
   if(!n){panel();return say(a=='under'||a=='flip'?'Something under the table is in the way there.':'There is no other spot for it here.')}
   set({tta:swap(S,n).tta});const q=$('tta').querySelector(`[data-id="${id}"] [data-a="${a}"]:enabled`)||$('tta').querySelector(`[data-id="${id}"] button:enabled`);q?.focus()}
 
-const canAdd=(s,kd)=>isTta(kd)?!!ttaAdd(s,kd):PARTS[kd].half_&&ttaAdd(s,kd)?true:PARTS[kd].edge?!!spotFor(s,kd):kd=='box'&&s.edge.some(e=>kind(e.id)=='hanger'&&!e.box)?true:PARTS[kd].hang?!cantHang(s,kd):rowsOf(s).some(r=>accepts(r,kd)&&row(s,r).filter(isGap).length>=PARTS[kd].u*2)||(kd=='tray'&&bare(s).length>0);
+const canAdd=(s,kd)=>PARTS[kd].adj?!!adjustable(s):TABLE[kd]?!!tableAdd(s,kd+'0'):isTta(kd)?!!ttaAdd(s,kd):PARTS[kd].half_&&ttaAdd(s,kd)?true:PARTS[kd].edge?!!spotFor(s,kd):kd=='box'&&s.edge.some(e=>kind(e.id)=='hanger'&&!e.box)?true:PARTS[kd].hang?!cantHang(s,kd):rowsOf(s).some(r=>accepts(r,kd)&&row(s,r).filter(isGap).length>=PARTS[kd].u*2)||(kd=='tray'&&bare(s).length>0);
 const clean=d=>{try{const s={...EMPTY,...d};if(s.hang&&kind(s.hang.id)=='rack')s.hang={pu:0,pl:2,...s.hang};const H=s.hang,ok=o=>Array.isArray(o)&&o.every(i=>isGap(i)||(PARTS[kind(i)]&&!isHang(i)&&!isEdge(i)&&!isTta(kind(i))));
-  if(!s.edge.every(e=>isEdge(e.id)&&PARTS[kind(e.id)].sides.includes(e.side)&&Number.isFinite(e.p)&&(!e.box||kind(e.box)=='box'))||!FRAMES[s.f])return{...EMPTY};
+  if(!s.edge.every(e=>isEdge(e.id)&&PARTS[kind(e.id)].sides.includes(e.side)&&Number.isFinite(e.p)&&(!e.box||kind(e.box)=='box')&&(!e.ch?.length||(isTable(e.id)&&e.ch.every(isTable)))&&(!e.low||isTable(e.id)))||!FRAMES[s.f])return{...EMPTY};
   {let n={...s,edge:[]};for(const e of s.edge)for(const side of[e.side,...PARTS[kind(e.id)].sides]){const p=freeP(n,kind(e.id),side,e.p,true);if(p!=null){n={...n,edge:[...n.edge,{...e,side,p}]};break}}s.edge=n.edge} // older builds may have parts where a canister goes
 
   if(!FRAMES[s.f]||!LEGS[s.h]||!ok(s.order)||sum(s.order)!=FRAMES[s.f].slots)return{...EMPTY};
   if(H&&(!isHang(H.id)||!(H.hx>=0&&H.hx<=maxHx(s.f))||s.h<PARTS[kind(H.id)].minLeg||(kind(H.id)=='rack'&&(!(H.up||H.low)||![H.pu,H.pl].every(i=>[0,1,2].includes(i))||(!lone(H)&&H.pu>=H.pl)||![H.up,H.low].every(o=>o===null||(ok(o)&&sum(o)==2))))))return{...EMPTY};
-  const p=parts(s);return new Set(p).size==p.length&&Object.entries(s.cov).every(([m,t])=>isMesh(m)&&kind(t)=='tray')?ttaClean(prune(s)):{...EMPTY}}catch{return{...EMPTY}}};
+  const p=parts(s);return new Set(p).size==p.length&&Object.entries(s.cov).every(([m,t])=>isMesh(m)&&kind(t)=='tray')&&tablesFit(s)?ttaClean(prune(s)):{...EMPTY}}catch{return{...EMPTY}}};
 
 // ---------- share links: the whole build as a short code, e.g. 1-std4-830-4-a0h000000-0-0-z ----------
 // Links people have already sent rely on these letters. Add new parts with new letters; never change or reuse one.
 const CODE={burner:'a',grill:'b',dbl:'c',bbq:'d',bamboo:'e',bambooW:'f',tray:'g',trayH:'h',board:'i',box:'j',deep:'k',shallow:'l',rack:'m',shelf:'n',extL:'o',extS:'p',hanger:'q',paper:'r',uframe:'s',lantern:'t',side:'u',screen:'v',cyl:'w',cup:'x',deepH:'y',shallowH:'z'};
+const TCODE={tabL:'A',tabR:'B',tabLL:'C',tabRL:'D',cornL:'E',cornR:'F',angL:'G',angR:'H'}, ecode=k=>TCODE[k]||CODE[k], ekind=c=>KIND[c]||Object.keys(TCODE).find(k=>TCODE[k]==c);
 const KIND=Object.fromEntries(Object.entries(CODE).map(([k,c])=>[c,k])), SIDES={f:'front',b:'back',l:'left',r:'right'};
 // parts are letters, 0 is half a unit of open space, a capital is a mesh tray with a steel tray on top, _ is a rack shelf that was removed
 function encode(s){const rowC=o=>o.map(i=>isGap(i)?'0':s.cov[i]?CODE[kind(i)].toUpperCase():CODE[kind(i)]).join(''),H=s.hang;
   return[1,s.f,s.h,(s.lids?1:0)+(s.lit?2:0)+(s.gas?4:0),rowC(s.order),H?CODE[kind(H.id)]+H.hx+(isRack(H)?`${H.pu}${H.pl}.${H.up?rowC(H.up):'_'}.${H.low?rowC(H.low):'_'}`:''):0,
-    s.edge.map(e=>CODE[kind(e.id)]+e.side[0]+String(Math.round(e.p*4)+5000).padStart(4,'0')+(e.box?'x':'')).join('')||0,...(s.tta.length?['t'+s.tta.map(ttaCode).join('.')]:[]),'z'].join('-')}
+    s.edge.map(e=>ecode(kind(e.id))+e.side[0]+String(Math.round(e.p*4)+5000).padStart(4,'0')+(e.box?'x':'')+(e.low?'l':'')+(e.ch||[]).map(i=>TCODE[kind(i)]).join('')).join('')||0,...(s.tta.length?['t'+s.tta.map(ttaCode).join('.')]:[]),'z'].join('-')}
 // returns a build, or null when the code is damaged
-function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0]+|_)\.([a-zA-Z0]+|_))?)-(0|(?:[a-z][fblr]\d{4}x?)+)(?:-t([\w.]+))?-z$/.exec(c);if(!m)return null;
+function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0]+|_)\.([a-zA-Z0]+|_))?)-(0|(?:[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*)+)(?:-t([\w.]+))?-z$/.exec(c);if(!m)return null;
   const n={},cov={},id=k=>{if(!k)throw 0;n[k]=(n[k]||0)+1;return k+n[k]};
   const rowD=t=>norm([...t].map(c=>{if(c=='0')return'gap0';const l=c.toLowerCase(),i=id(KIND[l]);if(l!=c)cov[i]=id('tray');return i}));
   const order=rowD(m[4]),hang=m[5]=='0'?null:{id:id(KIND[m[6]]),hx:+m[7],...(m[8]?{pu:+m[8],pl:+m[9],up:m[10]=='_'?null:rowD(m[10]),low:m[11]=='_'?null:rowD(m[11])}:{})};
-  const edge=m[12]=='0'?[]:m[12].match(/[a-z][fblr]\d{4}x?/g).map(e=>({id:id(KIND[e[0]]),side:SIDES[e[1]],p:(+e.slice(2,6)-5000)/4,box:e[6]?id('box'):null}));
+  const edge=m[12]=='0'?[]:m[12].match(/[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*/g).map(e=>{const t=e.slice(6);return{id:id(ekind(e[0])),side:SIDES[e[1]],p:(+e.slice(2,6)-5000)/4,box:t[0]=='x'?id('box'):null,...(t.includes('l')?{low:true}:{}),...(/[A-H]/.test(t)?{ch:t.replace(/[xl]/g,'').split('').map(c=>id(ekind(c)))}:{})}});
   const s={f:m[1],h:+m[2],order,hang,cov,edge,tta:m[13]?m[13].split('.').map(t=>ttaParse(t,id)):[],lids:!!(m[3]&1),lit:!!(m[3]&2),gas:!!(m[3]&4)},t=clean(s);return parts(t).length==parts(s).length&&t.f==s.f&&t.h==s.h?t:null}catch{return null}}
 
 let S={...EMPTY}, sel=null, past=[], sync=()=>{}, flash=0;
 const $=i=>document.getElementById(i), usd=n=>'$'+n.toFixed(2), un=u=>u==.5?'Half unit':u+(u==1?' unit':' units');
 const open_=()=>FRAMES[S.f].slots-used(S.order);
 const say=(t,ms=3200)=>{clearTimeout(flash);const h=$('hint');h.innerHTML='';const b=document.createElement(t?'b':'span');b.textContent=t||(parts(S).length?'Drag a part to move it or pull it off, or the background to turn.':'Drag a part from the menu onto the frame, or tap one to add it.');h.append(b);if(t)flash=setTimeout(()=>say(),ms)};
-function lines(){const n={},L=LEGS[S.h],F=FRAMES[S.f];for(const id of parts(S))n[kind(id)]=(n[kind(id)]||0)+1;
+function lines(){ // everything in the build with its price
+  const n={},L=LEGS[S.h],F=FRAMES[S.f];for(const id of parts(S))n[kind(id)]=(n[kind(id)]||0)+1;
   const fr=F.price?[[F.name,F.price,F.url],[`IGT ${L[0]} Height ${S.h}mm Leg Set × 2`,L[1]*2,L[2]]]:[[`IGT 4 Unit ${L[0]} Set (frame and four legs)`,...SETS[S.h]]];
   return[...fr,...Object.entries(n).map(([k,c])=>[PARTS[k].name+(c>1?` × ${c}`:''),PARTS[k].price==null?null:PARTS[k].price*c,PARTS[k].url]),...(C=>C?[[CLAMP.name+(C>1?` × ${C}`:''),CLAMP.price*C,CLAMP.url]]:[])(clamps(S))]}
 const others=id=>({...S,edge:S.edge.filter(e=>e.id!=id)});
@@ -268,34 +320,37 @@ function panel(){
   const o=S.order, left=open_(), F=FRAMES[S.f], H=S.hang, all=parts(S);
   $('fill').textContent=left==F.slots?(all.length?`0 of ${F.slots} units`:'Empty'):left?`${F.slots-left} of ${F.slots} units`:'Full';
   $('frames').innerHTML=Object.entries(FRAMES).map(([k,f])=>`<button id="f-${k}" data-f="${k}" aria-pressed="${S.f==k}" ${used(o)>f.slots||(H&&f.slots<3)||!inFrame(S,k)?`disabled title="Remove parts first"`:''}>${f.label}<span>${f.sub}</span></button>`).join('');
-  $('legs').innerHTML=Object.entries(LEGS).map(([h,s])=>`<button id="h${h}" data-h="${h}" aria-pressed="${S.h==h}" ${H&&h<PARTS[kind(H.id)].minLeg?`disabled title="Too short for the hanging rack"`:''}>${h}<span>${s[0]}</span></button>`).join('');
+  $('legs').innerHTML=Object.entries(LEGS).map(([h,s])=>`<button id="h${h}" data-h="${h}" aria-pressed="${S.h==h}" ${H&&h<PARTS[kind(H.id)].minLeg?`disabled title="Too short for the hanging rack"`:h==300&&S.edge.some(e=>e.low)?`disabled title="A table is lowered"`:''}>${h}<span>${s[0]}</span></button>`).join('');
   $('order').innerHTML=rowHtml('top');
   $('underbox').hidden=!H;
   if(H){const p=PARTS[kind(H.id)];$('under').innerHTML=`<li class="${H.id==sel?'sel':''}" data-id="${H.id}"><div>${p.name}<small>2 units wide</small></div>${btn(-1,`Move ${p.name} left`,'←',H.hx<=0)}${btn(1,`Move ${p.name} right`,'→',H.hx>=maxHx(S.f))}${btn('x',`Remove ${p.name}`,'×')}</li>`+(isRack(H)?['up','low'].filter(v=>H[v]).map(v=>{const n=shelfName(H,v),i=slotOf(H,v),b=(d,w)=>`<button data-lv="${v}" data-d="${d}" aria-label="${w} the ${n.toLowerCase()}" ${canSlot(v,i+d,H)?'':'disabled'}>${d<0?'↑':'↓'}</button>`;return`<li class="lvl"><div>${n}<small>${SLOT[i]}</small></div>${b(-1,'Raise')}${b(1,'Lower')}${lone(H)?'':`<button data-cut="${v}" aria-label="Remove the ${n.toLowerCase()}">×</button>`}</li>${rowHtml(v)}`}).join('')+(lone(H)?'<li class="on"><button class="put" data-shelf>Put the second shelf back</button></li>':''):'')}
   $('edgebox').hidden=!S.edge.length;
-  $('edge').innerHTML=S.edge.map(e=>{const p=PARTS[kind(e.id)],lr=e.side=='left'||e.side=='right',lim=(sideLen(S.f,e.side)-p.edge)/2,nx=nextSide(e.id);
-    return`<li class="${e.id==sel?'sel':''}" data-id="${e.id}"><div>${p.name}<small>On the ${e.side}</small></div>${btn(-1,`Move ${p.name} left`,'←',lr||nudge(e.id,-1)==null)}${btn(1,`Move ${p.name} right`,'→',lr||nudge(e.id,1)==null)}${btn('x',`Remove ${p.name}`,'×')}</li>`
+  $('edge').innerHTML=S.edge.map(e=>{const T=isTable(e.id),at=DOWN[S.h];const p=PARTS[kind(e.id)],lr=e.side=='left'||e.side=='right',lim=(sideLen(S.f,e.side)-p.edge)/2,nx=nextSide(e.id);
+    return`<li class="${e.id==sel?'sel':''}" data-id="${e.id}"><div>${p.name}<small>${T?(e.low?`${at} mm, lowered`:`${S.h} mm`)+', ':''}${T?'':'On '}${T?'':'the '}${e.side}${T?(lr?' end':' rail'):''}</small></div>${btn(-1,`Move ${p.name} left`,'←',lr||nudge(e.id,-1)==null)}${btn(1,`Move ${p.name} right`,'→',lr||nudge(e.id,1)==null)}${btn('x',`Remove ${p.name}`,'×')}</li>`
+     +(T?(e.ch||[]).map(i=>`<li class="on ${i==sel?'sel':''}" data-id="${i}"><div>${PARTS[kind(i)].name}<small>Hooked onto the one before</small></div>${btn('x',`Remove the ${PARTS[kind(i)].name}`,'×')}</li>`).join('')+(e.low||at?`<li class="on" data-id="${e.id}"><button class="put" data-a="low">${e.low?`Raise it back to ${S.h} mm`:`Lower it to ${at} mm, ${usd(ADJUST.price)}`}</button></li>`:''):'')
      +(e.box?`<li class="on ${e.box==sel?'sel':''}" data-id="${e.box}"><div>Stainless Box Half Unit<small>In the hanger</small></div>${btn('x','Remove the box from the hanger','×')}</li>`:kind(e.id)=='hanger'?`<li class="on" data-id="${e.id}"><button class="put" data-a="box">Add a half box, ${usd(PARTS.box.price)}</button></li>`:'')
      +(nx?`<li class="on" data-id="${e.id}"><button class="put" data-a="side">Move to the ${nx.side}</button></li>`:'')}).join('');
   $('ttabox').hidden=!S.tta.length;$('tta').innerHTML=S.tta.map(ttaHtml).join('');$('warn3').hidden=!nearStove(S);
   $('warn').hidden=!clash(S);$('warn2').hidden=!tight(S);
-  const L=lines();$('parts').innerHTML=L.map(r=>`<tr><td>${r[2]?`<a href="${link(r[2])}">${r[0]}</a>`:r[0]}</td><td>${r[1]==null?'Not sold in US store':usd(r[1])}</td></tr>`).join('');$('total').textContent=usd(L.reduce((a,r)=>a+r[1],0));
+  $('total').textContent=usd(lines().reduce((a,r)=>a+r[1],0)+tableCost(S));
   const has=(...k)=>all.some(i=>k.includes(kind(i)));
   $('lids').hidden=!has('box');$('lit').hidden=$('gas').hidden=!has('burner','dbl');$('optbox').hidden=!has('box','burner','dbl');
   for(const k of['lids','lit','gas'])$(k).setAttribute('aria-pressed',S[k]);
   $('undo').disabled=!past.length;$('clear').disabled=$('share').disabled=!all.length;
-  for(const b of tiles){const n=all.filter(i=>kind(i)==b.dataset.k).length;b.lastChild.textContent=n||'';b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k))}
+  for(const b of tiles){const n=b.dataset.k=='adjust'?S.edge.filter(e=>e.low).length:all.filter(i=>kind(i)==b.dataset.k).length;b.lastChild.textContent=n||'';b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k))}
   $('framenow').textContent=`${F.label}, ${F.sub.toLowerCase()}`;$('legsnow').textContent=`${S.h} mm, ${LEGS[S.h][0].toLowerCase()}`;
 }
 // once a shared build is changed it is yours, so the link leaves the address bar
 const save=()=>{if(!window.claude&&location.search)history.replaceState(null,'',location.pathname);window.claude?.hot?.snapshot?.(()=>S);try{localStorage.setItem('igt-build-v2',JSON.stringify(S))}catch{}};
 // live=true updates the picture during a drag without adding an undo step
 function set(p,live){const n={...S,...p};
+  if(!live&&!tablesFit(n)){panel();sync();say(n.h!=S.h?'A lowered table can\'t go that low. Raise it first.':'The extension tables would run into something there.');return false}
   // clamps slide out of the way of whatever was moved; when they can't, nothing changes
   if(!live&&n.tta.length){const f=ttaFix(n);if(!f){panel();sync();say('A TTA clamp is in the way. Move or remove it first.');return false}p={...p,tta:f.tta}}
   if(!live){past.push(S);if(past.length>60)past.shift()}S={...S,...p};panel();sync();if(!live){save();say()}}
-const why=kd=>isTta(kd)?ttaWhy(S,kd):PARTS[kd].edge?(FRAMES[S.f].slots<PARTS[kd].minSlots?`The ${PARTS[kd].name} needs a three or four-unit frame.`:`No room left on the edge for the ${PARTS[kd].name}.`):PARTS[kd].hang?cantHang(S,kd):`No room for the ${PARTS[kd].name}. It needs ${un(PARTS[kd].u).toLowerCase()}.`;
-function addPart(kd){if(!canAdd(S,kd))return say(why(kd));const id=newId(parts(S),kd);let s=isTta(kd)||PARTS[kd].half_?ttaAdd(S,kd,id):null,fuel=false;const eh=S.edge.find(e=>kind(e.id)=='hanger'&&!e.box);
+const why=kd=>PARTS[kd].adj?adjustWhy(S):TABLE[kd]?'There is no free spot for that table. Remove something from the edge first.':isTta(kd)?ttaWhy(S,kd):PARTS[kd].edge?(FRAMES[S.f].slots<PARTS[kd].minSlots?`The ${PARTS[kd].name} needs a three or four-unit frame.`:`No room left on the edge for the ${PARTS[kd].name}.`):PARTS[kd].hang?cantHang(S,kd):`No room for the ${PARTS[kd].name}. It needs ${un(PARTS[kd].u).toLowerCase()}.`;
+function addPart(kd){if(!canAdd(S,kd))return say(why(kd));
+  if(PARTS[kd].adj){const e=adjustable(S);sel=e.id;set(lower(S,e,true));return say(`Lowered to ${DOWN[S.h]} mm.`)}const id=newId(parts(S),kd);let s=TABLE[kd]?tableAdd(S,id):isTta(kd)||PARTS[kd].half_?ttaAdd(S,kd,id):null,fuel=false;const eh=S.edge.find(e=>kind(e.id)=='hanger'&&!e.box);
   if(s);else if(PARTS[kd].edge)s={...S,edge:spotFor(S,kd,id)};
   else if(kd=='box'&&eh&&(sel==eh.id||!rowsOf(S).some(r=>insertAt(row(S,r),id,null))))s={...S,edge:S.edge.map(e=>e==eh?{...e,box:id}:e)};
   else if(PARTS[kd].hang){for(let hx=maxHx(S.f);hx>=0&&(!s||clash(s));hx--)s={...S,hang:newHang(id,kd,hx)}}
@@ -311,8 +366,8 @@ function remove(id){sel=null;const t=S.cov[id],r=rowOf(S,id);
   if(t&&r){const o=row(S,r).map(i=>i==id?t:i);return set(prune(withRow(S,r,o)))} // the tray drops into the slot
   set(prune(take(S,id)))}
 
-const CATS={stoves:['burner','grill','dbl','bbq'],surfaces:['bamboo','bambooW','tray','trayH','board','extL','extS'],accessories:['box','deep','shallow','rack','shelf','hanger','paper'],tta:['uframe','lantern','screen','side','shallowH','deepH','cyl','cup']};
-for(const c in CATS)$('c-'+c).querySelector('.tiles').innerHTML=CATS[c].map(k=>{const p=PARTS[k];return`<button id="t-${k}" data-k="${k}"><i></i><span>${p.name}</span><small>${p.stand?p.at.length+(p.at.length>1?' clamps':' clamp'):p.clip?'On a shaft':p.edge?'On the edge':p.hang?'Under frame':un(p.u)}, ${p.price==null?'no US price':usd(p.price)}</small><b></b></button>`}).join('');
+const CATS={stoves:['burner','grill','dbl','bbq'],surfaces:['bamboo','bambooW','tray','trayH','board'],extensions:['tabL','tabR','cornL','cornR','angL','angR','tabLL','tabRL','extL','extS','adjust'],accessories:['box','deep','shallow','rack','shelf','hanger','paper'],tta:['uframe','lantern','screen','side','shallowH','deepH','cyl','cup']};
+for(const c in CATS)$('c-'+c).querySelector('.tiles').innerHTML=CATS[c].map(k=>{const p=PARTS[k];return`<button id="t-${k}" data-k="${k}"><i></i><span>${p.name}</span><small>${p.stand?p.at.length+(p.at.length>1?' clamps':' clamp'):p.clip?'On a shaft':p.adj?'Lowers a table':TABLE[k]?'Plus 2 legs':p.edge?'On the edge':p.hang?'Under frame':un(p.u)}, ${p.price==null?'no US price':usd(p.price)}</small><b></b></button>`}).join('');
 const tiles=[...document.querySelectorAll('.tiles button')];
 $('frames').onclick=e=>{const f=e.target.closest('button')?.dataset.f;if(!f||f==S.f)return;const n=inFrame(S,f);if(!n)return;const hang=S.hang&&{...S.hang,hx:Math.min(S.hang.hx,Math.max(0,maxHx(f)))};set({f,order:n.order,hang,edge:n.edge});$('f-'+f).focus()};
 $('legs').onclick=e=>{const b=e.target.closest('button');if(b){set({h:+b.dataset.h});$('h'+S.h).focus()}};
@@ -323,7 +378,7 @@ for(const list of[$('order'),$('under'),$('edge')])list.onclick=e=>{const cut=e.
   if(!a){sel=id;panel();return}if(a=='x')return remove(id);
   if(a=='cover')return set({cov:{...S.cov,[id]:newId(parts(S),'tray')}});
   const ed=S.edge.find(q=>q.id==id),upd=c=>set({edge:S.edge.map(q=>q.id==id?{...q,...c}:q)});
-  if(a=='box')return upd({box:newId(parts(S),'box')});if(a=='side'){sel=id;return upd(nextSide(id))}
+  if(a=='low'){sel=id;return set(lower(S,ed,!ed.low))}if(a=='box')return upd({box:newId(parts(S),'box')});if(a=='side'){sel=id;return upd(nextSide(id))}
   sel=id;if(ed)upd({p:nudge(id,+a)});else if(S.hang?.id==id)set({hang:{...S.hang,hx:S.hang.hx+ +a}});
   else{const r=rowOf(S,id),o=[...row(S,r)],i=o.indexOf(id),j=i+ +a;let n=null;for(let q=i,t=j;!n&&t>=0&&t<o.length;q=t,t+= +a){[o[q],o[t]]=[o[t],o[q]];n=settle(withRow(S,r,norm(o)))} // hop past a spot where the canister has no room
    n?set(n):(panel(),say(NOFUEL+' Move what\'s on the front first.'))}
@@ -332,14 +387,19 @@ $('tta').onclick=ttaClick;
 for(const k of['lids','lit','gas'])$(k).onclick=()=>set({[k]:!S[k]});
 $('clear').onclick=()=>{sel=null;set({order:norm(gaps(FRAMES[S.f].slots*2)),hang:null,cov:{},edge:[],tta:[]})};
 $('undo').onclick=()=>{if(past.length){S=past.pop();panel();sync();save();say()}};
-$('copy').onclick=async()=>{const L=lines(),t=L.map(r=>r[1]==null?`${r[0]}: not sold in the US store, not in the total`:`${r[0]}: ${usd(r[1])}\n${link(r[2])}`).join('\n')+`\nTotal: ${$('total').textContent}`;let ok=true;try{await navigator.clipboard.writeText(t)}catch{ok=false}$('copy').textContent=ok?'Copied':'Copying was blocked here';setTimeout(()=>$('copy').textContent='Copy parts list',1800)};
 
 
-// ---------- light and dark ----------
-const root=document.documentElement,isDark=()=>root.dataset.theme=='dark';
-const themed=()=>{$('dark').setAttribute('aria-checked',isDark())};
-$('dark').onclick=()=>{const t=isDark()?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('igt-theme',t)}catch{}};
-new MutationObserver(themed).observe(root,{attributeFilter:['data-theme']});themed();
+// ---------- search ----------
+const WORDS={burner:'stove cook gas fire',grill:'stove cook gas plate bbq',dbl:'stove cook gas two',bbq:'stove charcoal fire grill',bamboo:'wood top insert surface',bambooW:'wood top insert surface',tray:'steel lid insert surface',trayH:'steel lid insert surface',board:'cutting knife wood',box:'storage steel container',deep:'basket wire storage',shallow:'basket wire storage',rack:'shelf storage under',shelf:'storage under rack',hanger:'box storage',paper:'roll kitchen towels korogi',
+  tabL:'extension wood dining side',tabR:'extension wood dining side',tabLL:'extension wood dining side',tabRL:'extension wood dining side',cornL:'extension l shape curved round',cornR:'extension l shape curved round',angL:'extension trapezoid open table',angR:'extension trapezoid open table',extL:'slide wood side table',extS:'slide wood side table regular',adjust:'joint lower step drop sitting standing extension',
+  uframe:'table top architect clamp shelf',lantern:'table top architect clamp light lamp hook',screen:'table top architect clamp wind guard',side:'table top architect clamp round drawer',shallowH:'table top architect basket',deepH:'table top architect basket',cyl:'table top architect utensil cutlery',cup:'table top architect ring mug'};
+let wasOpen=null;const secs=[...document.querySelectorAll('#menu details')];
+$('q').oninput=()=>{const q=$('q').value.toLowerCase().split(/\s+/).filter(Boolean),hit=t=>q.every(w=>t.toLowerCase().includes(w));
+  if(!q.length){for(const b of tiles)b.hidden=false;for(const d of secs)d.hidden=false;if(wasOpen){secs.forEach((d,i)=>d.open=wasOpen[i]);wasOpen=null}$('none').hidden=true;return}
+  wasOpen??=secs.map(d=>d.open);let any=0;for(const d of secs){const T=[...d.querySelectorAll('.tiles button')],name=d.querySelector('summary').firstChild.textContent;let n=0;
+    if(T.length){for(const b of T){const ok=hit(`${name} ${b.children[1].textContent} ${b.children[2].textContent} ${WORDS[b.dataset.k]||''}`);b.hidden=!ok;n+=ok}}else n=['c-frame','c-legs'].includes(d.id)&&hit(name+' '+[...d.querySelectorAll('.in button')].map(b=>b.textContent).join(' ')+' height size')?1:0;
+    d.hidden=!n;if(n)d.open=true;any+=n}$('none').hidden=any>0};
+$('q').onkeydown=e=>{if(e.key=='Escape'&&$('q').value){$('q').value='';$('q').oninput();e.preventDefault()}};
 
 // ---------- sharing ----------
 $('share').onclick=async()=>{if(window.claude)return say('Share links start working once the builder is on its own website.');
@@ -591,6 +651,31 @@ Object.assign(make,{
  cyl(g){const o=[[0,0],[29,0],[33,4],[33.2,102],[34,103],[34,110],[32.6,110],[32.4,104],[32,102],[31.6,5],[28,1.6],[0,1.6]];add(g,lathe(o,72),steel);add(g,rbox(20,8,16,3),nylon,0,-5,0)},
  cup(g){const p=new T.Group();g.add(p);g.userData.arm=p;const R=new T.TorusGeometry(.605,.022,14,80);R.rotateX(Math.PI/2);add(p,R,bright,0,0,-90);add(p,cyl(2.2,2.2,20,14),bright,0,0,-20).rotation.x=Math.PI/2;add(p,cyl(8.5,8.5,20,28),bright,0,0,-1).rotation.x=Math.PI/2;add(p,cyl(8,8,9,28),steel,0,0,14).rotation.x=Math.PI/2}
 });
+// ---------- extension tables: origin at the middle of the hook edge ----------
+const pale2=M(0xffffff,0,.6,{map:pale});
+function tableModel(g,kd,mat){const{pts,out,curved}=TABLE[kd],s=new T.Shape(),n=pts.length;
+  // rounded corners; the short pieces of a curved edge stay as they are
+  for(let i=0;i<n;i++){const p=pts[i],a=pts[(i+n-1)%n],b=pts[(i+1)%n],la=Math.hypot(a[0]-p[0],a[1]-p[1]),lb=Math.hypot(b[0]-p[0],b[1]-p[1]),q=Math.min(20,la/2.2,lb/2.2),A=[p[0]+(a[0]-p[0])*q/la,p[1]+(a[1]-p[1])*q/la],B=[p[0]+(b[0]-p[0])*q/lb,p[1]+(b[1]-p[1])*q/lb];
+   i?s.lineTo(A[0],-A[1]):s.moveTo(A[0],-A[1]);s.quadraticCurveTo(p[0],-p[1],B[0],-B[1])}
+  s.closePath();const G=sheet(s,15,1.4),P=G.attributes.position,U=G.attributes.uv;for(let i=0;i<P.count;i++)U.setXY(i,P.getZ(i)/2.5,P.getX(i)/3.6);const top=add(g,G,mat);
+  const hit=new T.Mesh(G,new T.MeshBasicMaterial({visible:false}));hit.userData={g};g.add(hit);hits.push(hit);
+  const u=g.userData;u.table=1;u.level=new T.Group();u.lowered=new T.Group();u.railed=new T.Group();g.add(u.level,u.lowered,u.railed);
+  for(const x of[-150,150]){wire(u.level,[[x,-9,14],[x,-9,-4],[x,3.5,-4],[x,3.5,-27],[x,-16,-27]],3.4,bright,5);
+   wire(u.lowered,[[x,-9,14],[x,-9,-3],[x,3.5,-3],[x,3.5,-18],[x,-14,-18]],3.4,bright,5);
+   for(const f of[u.railed]){add(f,rbox(24,22,3,1),alu,x,-14,-9.5);add(f,rbox(24,3,30,1),alu,x,-3,-22)}}
+  // height adjusters hang from the frame's end holes, or from the rail joints
+  u.tubes=[-150,150].map(x=>{const t=new T.Group();g.add(t);t.position.set(x*k,0,-27*k);t.visible=false;add(t,cyl(12.7,12.7,300,32),tube,0,-176,0);add(t,cyl(12.2,12.2,3,32),nylon,0,-327,0);add(t,cyl(10,10,6,28),bright,0,4,0);add(t,cyl(4,4,24,16),bright,0,-14,0);
+   for(const y of[-120,-196,-286])add(t,box(6,34,3),dark,0,y,12);for(const y of[-88,-250]){add(t,cyl(14.6,14.6,34,32),nylon,0,y,0);add(t,rbox(6,30,8,2),nylon,15,y,0)}return t});
+  // leg plates and legs at the far edge
+  const f=new T.Group();g.add(f);f.position.set(out[0]*k,0,out[1]*k);f.rotation.y=out[2];u.legs=[];
+  for(const x of[-163,163]){add(f,rbox(56,2,58,1),alu,x,1.2,-40);add(f,rbox(56,17,2.4,1),alu,x,-7,-9.5);add(f,cyl(5,5,.6,24),dark,x,2.5,-44);for(const a of[-19,19])for(const b of[-20,20])add(f,lathe([[0,1.6],[2.4,1.2],[3.6,0]],14),rivet,x+a,2.2,-40+b);
+   const l=new T.Group();f.add(l);l.position.set(x*k,-.15,-44*k);add(l,cyl(18,18,5,28),alu,0,-1,0);const m=add(l,cyl(13,13,100,40),tube);const e=add(l,foot,nylon);u.legs.push([m,e])}
+  return top}
+// put a table's legs, hooks and adjusters in place; h is the height of its top, up is how far below the frame it sits
+const fitTable=(g,h,up,rail)=>{const u=g.userData;for(const[m,e]of u.legs){const L=h-.15;m.scale.y=(L-.27);m.position.y=-(L-.27)/2;e.position.y=-L}
+  u.level.visible=up<.02;u.lowered.visible=up>=.02;u.railed.visible=!!rail;for(const t of u.tubes){t.visible=up>.02;t.position.y=up;t.position.z=(rail?-22:-27)*k}u.railed.position.y=up};
+for(const kd in TABLE)make[kd]=g=>{tableModel(g,kd,kd.endsWith('L')&&['tabLL','tabRL'].includes(kd)?pale2:wood);fitTable(g,S.h*k,0,false)};
+make.adjust=g=>{for(const x of[-28,28]){add(g,cyl(12.7,12.7,300,32),tube,x,-150,0);add(g,cyl(10,10,6,28),bright,x,24,0);add(g,cyl(3,3,26,16),bright,x,10,0);for(const y of[-94,-170,-260])add(g,box(6,34,3),dark,x,y,12);for(const y of[-62,-224]){add(g,cyl(14.6,14.6,34,32),nylon,x,y,0);add(g,rbox(6,30,8,2),nylon,x+15,y,0)}}};
 const TTAHIT={uframe:[...[-162.5,162.5].map(x=>[.5,4.6,.5,x*k,1.6,-.22]),[3.4,.35,.35,0,3.87,-.22],[3.4,.35,.35,0,-1.1,-.22]],lantern:[[.55,4.4,.55,0,1.4,-.22]],screen:[[7.6,2.3,.25,0,1.15,-.38],[.6,1.1,.6,-2.9,-.1,-.2],[.6,1.1,.6,2.9,-.1,-.2]],side:[[.6,1.1,.6,0,-.1,-.2]],shallowH:[[1.14,.5,3.5,0,-.2,0]],deepH:[[1.14,1.35,3.5,0,-.65,0]],cyl:[[.7,1.15,.7,0,.55,0]],cup:[[.4,.4,.5,0,0,.02]]};
 
 // ---------- frames ----------
@@ -624,7 +709,7 @@ const anod=M(0x24282a,.75,.45);
 const hits=[];
 const rowY=r=>r=='top'||!isRack(S.hang)?0:-SLOTY[r=='up'?S.hang.pu:S.hang.pl]*k, LIFT=.045; // heights of each row, and of a tray resting on a mesh tray
 const groupOf=id=>{let g=ids.get(id);if(!g){g=new T.Group();g.userData={id,l:new T.Vector3(),row:null};const kd=kind(id),P=PARTS[kd];make[kd](g);
-  const b=TTAHIT[kd]?TTAHIT[kd]:P.tall?[[P.u*2.5-.02,P.tall,3.58,0,P.tall/2-.1,0]]:kd=='deep'||kd=='box'?[[P.u*2.5-.02,1.33,3.5,0,-.6,0]]:kd=='rack'?[...[-1,1].flatMap(q=>[[.35,4.4,3.7,q*2.5,-2.3,0],[5.1,.34,.24,0,-.08,q*1.8,'up'],[5.1,.34,.24,0,-.08,q*1.8,'low']])]:P.edge?[kd=='paper'?[3.3,1.3,1.6,0,-.8,.85]:kd=='hanger'?[3.5,.34,1.75,0,-.1,.85]:[P.edge*k,.3,2.25,0,-.08,1.12]]:kd=='shelf'?[[5.1,.2,3.5,0,-2.36,0],...[-1,1].map(q=>[.2,2.3,3.5,q*2.45,-1.2,0])]:[[P.u*2.5-.02,.16,3.58,0,-.02,0]];
+  const b=TABLE[kd]||kd=='adjust'?[]:TTAHIT[kd]?TTAHIT[kd]:P.tall?[[P.u*2.5-.02,P.tall,3.58,0,P.tall/2-.1,0]]:kd=='deep'||kd=='box'?[[P.u*2.5-.02,1.33,3.5,0,-.6,0]]:kd=='rack'?[...[-1,1].flatMap(q=>[[.35,4.4,3.7,q*2.5,-2.3,0],[5.1,.34,.24,0,-.08,q*1.8,'up'],[5.1,.34,.24,0,-.08,q*1.8,'low']])]:P.edge?[kd=='paper'?[3.3,1.3,1.6,0,-.8,.85]:kd=='hanger'?[3.5,.34,1.75,0,-.1,.85]:[P.edge*k,.3,2.25,0,-.08,1.12]]:kd=='shelf'?[[5.1,.2,3.5,0,-2.36,0],...[-1,1].map(q=>[.2,2.3,3.5,q*2.45,-1.2,0])]:[[P.u*2.5-.02,.16,3.58,0,-.02,0]];
   for(const[w,h,d,x,y,z,lv]of b){const hit=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({visible:false}));hit.position.set(x,y,z);hit.userData={g,lv};(lv?g.userData.lv[lv]:g).add(hit);hits.push(hit)}
   if(kd=='side'||kd=='cup')for(const u of kd=='side'?[.5,-.68]:[0]){const h=new T.Mesh(new T.CylinderGeometry(kd=='side'?1:.63,kd=='side'?1:.63,.16,24),new T.MeshBasicMaterial({visible:false}));h.position.set(0,u,kd=='side'?-.55:-.9);h.userData={g,up:kd=='side'?u>0:null};g.userData.arm.add(h);hits.push(h)}
   g.visible=false;top.add(g);ids.set(id,g)}return g};
@@ -663,7 +748,19 @@ const show=s=>{if(s.tta.length&&!drag.tta&&s.tta===drag.base.tta){const f=ttaFix
 const TURN={front:0,right:Math.PI/2,back:Math.PI,left:-Math.PI/2};
 const edgeAt=e=>{const F=FRAMES[S.f],x=F.w/2*k,z=F.d/2*k,p=e.p*k;return e.side=='front'?[p,z]:e.side=='back'?[p,-z]:e.side=='right'?[x,p]:[-x,p]};
 const boxAt=e=>{const[x,z]=edgeAt(e),o=e.side=='front'||e.side=='back'?1.28:.93,t=TURN[e.side];return[x+Math.sin(t)*o,z+Math.cos(t)*o]};
-function moveEdge(e){const F=FRAMES[S.f],kd=kind(drag.id),P=PARTS[kd],flat=Math.abs(ray.ray.direction.y)<.22,q=flat?face(F.d/2*k):level(H);let s=null;
+// place a row of tables in the scene, from its hook edge
+const placeRow=(e,b,put)=>rowAt(S,e,b).forEach(q=>put(q.id,q.x*k,q.z*k,q.t));
+// drag a table to the frame, or to the open end of another row
+function moveTable(e){const F=FRAMES[S.f],W=F.w/2*k,D=F.d/2*k,flat=Math.abs(ray.ray.direction.y)<.22,y=H+(drag.gy||0),q=flat?face(drag.gz??0):level(y);let s=null,to=null;const tail=drag.tail||[];
+  if(q){const X=q.x-(drag.gx||0),Z=flat?0:q.z-(drag.goz||0),d={front:Math.abs(Z-D),back:Math.abs(Z+D),left:Math.abs(X+W),right:Math.abs(X-W)};
+    for(const side of['front','back'])if(Math.abs(X)>W+1)d[side]+=Math.abs(X)-W;for(const side of['left','right'])if(Math.abs(Z)>D+1)d[side]+=Math.abs(Z)-D;
+    const opt=Object.entries(d).filter(([a])=>!flat||a=='left'||a=='right').map(([side,m])=>[m,()=>{const w=drag.was||{},p=side=='front'||side=='back'?X/k:0,l=attach(drag.base,{id:drag.id,box:null,...(w.low?{low:true}:{}),...(tail.length?{ch:tail}:{})},side,p);return l&&{...drag.base,edge:l}}]);
+    for(const t of drag.base.edge.filter(t=>isTable(t.id))){const o=rowAt(drag.base,t).end;opt.push([Math.hypot(X-o.x*k,flat?0:Z-o.z*k)*.9,()=>chainOn(drag.base,t,[drag.id,...tail])])}
+    for(const[m,f]of opt.sort((a,b)=>a[0]-b[0])){if(m>3.2)break;const n=f();if(n&&tablesFit(n)&&(!n.tta.length||ttaFix({...n,tta:drag.before.tta}))){s=n;break}}
+    if(!s){drag.g.position.x=X;drag.g.position.z=Z;drag.y=.4}}
+  drag.out=!s;if(s){show(s);const t=S.edge.find(q=>q.id==drag.id||q.ch?.includes(drag.id)),v=rowAt(S,t).find(q=>q.id==drag.id);drag.g.position.x=v.x*k;drag.g.position.z=v.z*k;drag.g.rotation.y=v.t;drag.y=-drop(S,t)*k}
+  else{show(drag.base);say(drag.fresh?'Bring it to an end or a rail of the frame, or to the end of another table.':'Let go to remove this part')}}
+function moveEdge(e){if(isTable(drag.id))return moveTable(e);const F=FRAMES[S.f],kd=kind(drag.id),P=PARTS[kd],flat=Math.abs(ray.ray.direction.y)<.22,q=flat?face(F.d/2*k):level(H);let s=null;
   if(q){const X=q.x,Z=flat?F.d/2*k:q.z,W=F.w/2*k,D=F.d/2*k,near=[];
     const d={front:Math.abs(Z-D-.6),back:Math.abs(Z+D+.6),left:Math.abs(X+W+.6),right:Math.abs(X-W-.6)};
     if(flat?Math.abs(q.y-H)<2.2&&Math.abs(X)<W+2:Math.abs(X)<W+2.8&&Math.abs(Z)<D+3.4)near.push(...P.sides.slice().sort((a,b)=>d[a]-d[b]));
@@ -733,31 +830,35 @@ function move(e){const on=inside_(e);if(on)cast_(e);const g=drag.g,F=FRAMES[S.f]
 function end(cancel){if(!drag)return;const{id,before,out,hang,lv}=drag;let s=cancel?before:S;if(!cancel&&out)s=take(S,id);drag=null;showNoGo(false);C.enabled=true;el.style.cursor='';spot.visible=false;need=true;
   s=prune(s);S=before;const key=q=>JSON.stringify([q.order,q.hang,q.cov,q.edge,q.tta]);
   if(key(s)!=key(before)){if(out)sel=null;set({order:s.order,hang:s.hang,cov:s.cov,edge:s.edge,tta:s.tta});if(!out&&clash(S)&&(hang||kind(id)=='dbl'))say('The fuel canisters hit the hanging part here.')}else{panel();sync();say(lv&&!cancel?lone(S.hang)?'Drag this shelf up or down to another slot.':'Drag this shelf up or down to another slot, or down off the rack to remove it.':'',4500)}}
-el.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;cast_(e);const ph=pickHit(),g=ph?.g;if(!g)return;const id=g.userData.id,r=rowOf(S,id),p=isHang(id)?(steep()?level(H):face(1.8)):r=='up'||r=='low'?face(1.83):level(H+g.position.y)||hitAt;const ha=hitAt.clone();if(!p)return;el.setPointerCapture(e.pointerId);begin(id,p.x-g.position.x,false);if(drag.stand){const e=drag.before.tta.find(q=>q.id==id);drag.was=e||{...stand(id),up:false};const[x,z]=e?railAt(e):[g.position.x,g.position.z];Object.assign(drag,{gx:ha.x-x,gy:ha.y-H,goz:ha.z-z,gz:ha.z})}if(ph.lv)Object.assign(drag,{lv:ph.lv,sx:e.clientX,sy:e.clientY,out:false})});
+el.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;cast_(e);const ph=pickHit(),g=ph?.g;if(!g)return;const id=g.userData.id,r=rowOf(S,id),p=isHang(id)?(steep()?level(H):face(1.8)):r=='up'||r=='low'?face(1.83):level(H+g.position.y)||hitAt;const ha=hitAt.clone();if(!p)return;el.setPointerCapture(e.pointerId);begin(id,p.x-g.position.x,false);if(isTable(id)){const t=drag.before.edge.find(q=>q.id==id||q.ch?.includes(id)),i=t.id==id?-1:t.ch.indexOf(id);drag.was=i<0?t:null;drag.tail=(t.ch||[]).slice(i+1);Object.assign(drag,{gx:ha.x-g.position.x,gy:ha.y-H,goz:ha.z-g.position.z,gz:ha.z})}
+  if(drag.stand){const e=drag.before.tta.find(q=>q.id==id);drag.was=e||{...stand(id),up:false};const[x,z]=e?railAt(e):[g.position.x,g.position.z];Object.assign(drag,{gx:ha.x-x,gy:ha.y-H,goz:ha.z-z,gz:ha.z})}if(ph.lv)Object.assign(drag,{lv:ph.lv,sx:e.clientX,sy:e.clientY,out:false})});
 el.addEventListener('pointermove',e=>{if(drag)move(e);else if(e.pointerType=='mouse'&&!e.buttons){cast_(e);{const q=pickHit();el.style.cursor=q?.lv?'ns-resize':q?'grab':'move'}}});
 el.addEventListener('pointerup',()=>end());el.addEventListener('pointercancel',()=>end(true));
-startTrayDrag={begin:kd=>{if(!canAdd(S,kd)){addPart(kd);return false}begin(newId(parts(S),kd),0,true);return true},move,end};
+startTrayDrag={begin:kd=>{if(PARTS[kd].adj||!canAdd(S,kd)){addPart(kd);return false}begin(newId(parts(S),kd),0,true);return true},move,end};
 
-const C=new OrbitControls(cam,el);C.enablePan=false;C.maxPolarAngle=Math.PI*.53;C.minDistance=4;C.maxDistance=60;C.zoomToCursor=true;C.addEventListener('change',()=>need=true);C.addEventListener('start',()=>view=null);
+const C=new OrbitControls(cam,el);C.enablePan=false;C.maxPolarAngle=Math.PI*.53;C.minDistance=4;C.maxDistance=110;C.zoomToCursor=true;C.addEventListener('change',()=>need=true);C.addEventListener('start',()=>view=null);
 const DIR={v3:[-.62,.62,1],vt:[0,1,.0001],vf:[0,.1,1],vc:[-.45,1.05,1]};
 const RISE={lantern:7.6,uframe:4,screen:2.3,side:1}, rise=()=>Math.max(0,...S.tta.map(e=>RISE[kind(e.id)]));
-function frameView(v){const h=S.h*k,F=FRAMES[S.f],tv=Math.tan(cam.fov*Math.PI/360),th=tv*cam.aspect,d=new T.Vector3(...DIR[v]).normalize(),up=rise(),t=new T.Vector3(0,v=='vt'?h:(h+up)*.5,0);
+const span=()=>S.edge.filter(e=>isTable(e.id)).flatMap(e=>rowAt(S,e).flatMap(q=>hull(q,1).map(([x,z])=>[x*k,z*k])));
+const middle=()=>{const P=[...span(),[-FRAMES[S.f].w/2*k,-2.6],[FRAMES[S.f].w/2*k,2.6]],m=i=>(Math.min(...P.map(p=>p[i]))+Math.max(...P.map(p=>p[i])))/2;return[m(0),m(1)]};
+function frameView(v){const h=S.h*k,F=FRAMES[S.f],tv=Math.tan(cam.fov*Math.PI/360),th=tv*cam.aspect,d=new T.Vector3(...DIR[v]).normalize(),up=rise(),[mx,mz]=middle(),t=new T.Vector3(mx,v=='vt'?h:(h+up)*.5,mz);
   const id=S.order.includes(sel)?sel:S.order.find(i=>!isGap(i));
-  if(v=='vc'){const ed=S.edge.find(e=>e.id==sel||e.box==sel),hs=S.hang&&(S.hang.id==sel||['up','low'].includes(rowOf(S,sel)));
+  if(v=='vc'){t.z=0;const ed=S.edge.find(e=>e.id==sel||e.box==sel||e.ch?.includes(sel)),hs=S.hang&&(S.hang.id==sel||['up','low'].includes(rowOf(S,sel)));
     t.set(id?layout(S.order)[id]*k:0,h,0);if(ed){const[x,z]=edgeAt(ed);t.set(x+Math.sin(TURN[ed.side])*.7,h-.4,z+Math.cos(TURN[ed.side])*.7);if(ed.side=='back')d.z*=-1;if(ed.side=='right')d.x*=-1}else if(hs){t.set(hangX(S)*k,h-2.6,0);d.set(-.45,.45,1).normalize()}
     const ts=S.tta.find(e=>ttaIds(e).includes(sel));if(ts){const[x,z]=railAt(ts);t.set(x,h+Math.min(4,RISE[kind(ts.id)])*.4,z);d.set(-.5,.45,1).normalize()}
     cam.position.copy(t).addScaledVector(d,Math.max(ts?14:11,5/th))}
   else{ // back off until every corner of the table sits inside the view
    const r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),d).normalize(),u=new T.Vector3().crossVectors(d,r);let D=8;
    const fit=(x,y,z)=>{const p=new T.Vector3(x,y,z).sub(t),a=p.dot(d);D=Math.max(D,a+Math.abs(p.dot(r))/th*1.12,a+Math.abs(p.dot(u))/tv*1.3)};
-   for(const x of[-1,1])for(const y of[0,h])for(const z of[S.edge.some(e=>e.side=='back')?-4.6:-2.6,S.edge.some(e=>e.side=='front')?4.6:2.6])fit(x*(F.w/2*k+(S.edge.some(e=>e.side==(x>0?'right':'left'))?1.7:0)),y,z);
+   for(const x of[-1,1])for(const y of[0,h])for(const z of[S.edge.some(e=>e.side=='back'&&!isTable(e.id))?-4.6:-2.6,S.edge.some(e=>e.side=='front'&&!isTable(e.id))?4.6:2.6])fit(x*(F.w/2*k+(S.edge.some(e=>!isTable(e.id)&&e.side==(x>0?'right':'left'))?1.7:0)),y,z);
+   for(const[x,z]of span())for(const y of[0,h])fit(x,y,z);
    for(const e of S.tta){const[x,z]=railAt(e),w=Math.max(...PARTS[kind(e.id)].at)*k+(kind(e.id)=='lantern'?1.2:.6);for(const q of[-w,w])fit(x+q,h+RISE[kind(e.id)],z)}
    cam.position.copy(t).addScaledVector(d,D)}
   C.target.copy(t);C.update();view=v;need=true}
 for(const v in DIR)$(v).onclick=()=>frameView(v);
 new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();if(view)frameView(view);need=true}).observe(stage);
 
-const shape=()=>S.h+S.f+[...new Set(S.edge.map(e=>e.side))].sort()+rise();let last=shape();
+const shape=()=>S.h+S.f+[...new Set(S.edge.filter(e=>!isTable(e.id)).map(e=>e.side))].sort()+rise()+JSON.stringify(span().map(p=>p.map(v=>Math.round(v))));let last=shape();
 sync=()=>{buildFrame(S.f);const live=new Set(parts(S));for(const id of live)groupOf(id);
   for(const[id,g]of ids){const on=live.has(id);if(id==drag?.id)continue;if(on&&!g.visible)g.userData.row=null;g.visible=on}
   for(const e of S.tta){pose(groupOf(e.id),e);if(e.un)pose(groupOf(e.un.id),{r:e.un.r});for(const o of e.on)pose(groupOf(o.id),o)}
@@ -772,7 +873,9 @@ function tick(){const e=still.matches?1:.2,to=(a,b)=>{const d=b-a;if(Math.abs(d)
   if(hg&&hg!==drag?.g)place(hg,'hang',hangX(S)*k,0,Z);
   if(hg?.userData.lv)for(const v of['up','low']){const L=hg.userData.lv[v],q=L.position,on=!!S.hang[v];if(L.visible!=on){L.visible=on;q.y=rowY(v);need=true}q.y=to(q.y,rowY(v))}
   for(const r of rowsOf(S)){const o=row(S,r),pos=layout(o);for(const id of o){const g=ids.get(id);if(g&&g!==drag?.g)place(g,r,pos[id]*k,rowY(r),r=='top'?Z:hg.position)}}
-  for(const e of S.edge){const g=ids.get(e.id),fb=e.side=='front'||e.side=='back',[x,z]=edgeAt(e);if(g&&g!==drag?.g)place(g,'edge',x,0,Z,z,TURN[e.side]);const j=g?.userData.joint;if(j&&j.visible!=fb){j.visible=fb;g.userData.wire.position.z=fb?.35:0;need=true}
+  for(const e of S.edge)if(isTable(e.id)){const dy=drop(S,e)*k,rail=e.side=='front'||e.side=='back';let b=undefined;const G=ids.get(e.id),own=drag?.g===G;
+    placeRow(e,b,(id,x,z,t)=>{const g=ids.get(id);if(!g)return;const first=id==e.id;if(g!==drag?.g)place(g,'t'+e.side,x,-dy,Z,z,t);fitTable(g,Math.max(.6,H+g.position.y),first?dy:0,first&&rail)})}
+  for(const e of S.edge)if(!isTable(e.id)){const g=ids.get(e.id),fb=e.side=='front'||e.side=='back',[x,z]=edgeAt(e);if(g&&g!==drag?.g)place(g,'edge',x,0,Z,z,TURN[e.side]);const j=g?.userData.joint;if(j&&j.visible!=fb){j.visible=fb;g.userData.wire.position.z=fb?.35:0;need=true}
    const b=e.box&&ids.get(e.box);if(b&&b!==drag?.g){const[bx,bz]=boxAt(e);if(g===drag?.g){b.position.set(g.position.x+bx-x,g.position.y-.09,g.position.z+bz-z);b.rotation.y=TURN[e.side]+Math.PI/2;b.userData.row=null}else place(b,'inhanger',bx,-.09,Z,bz,TURN[e.side]+Math.PI/2)}}
   for(const e of S.tta){const g=ids.get(e.id),d=g===drag?.g,[x,z]=railAt(e),t=TURN[e.side];if(g&&!d)place(g,'rail'+e.side,x,0,Z,z,t);
    const sub=(id,x,y,w)=>{const q=ids.get(id);if(!q||q===drag?.g)return;const[a,b]=onStand(e,x,d?[g.position.x,g.position.z]:null);if(d){q.position.set(a,g.position.y+y*k,b);q.rotation.y=w;q.userData.row=null}else place(q,'on'+e.id,a,y*k,Z,b,w)};

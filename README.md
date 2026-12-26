@@ -1,6 +1,6 @@
 # IGT builder
 
-Build a modular camp kitchen table in 3D, see the parts list, and share the build as a link.
+Build a modular camp kitchen table in 3D, see the running price, and share the build as a link.
 
 Unofficial. Not affiliated with Snow Peak. Prices are from Snow Peak's US store on December 25, 2026.
 
@@ -9,4 +9,4 @@ Unofficial. Not affiliated with Snow Peak. Prices are from Snow Peak's US store 
 
 There is no build step. To try it on your computer, run `python3 -m http.server` in this folder and open http://localhost:8000.
 
-Share links hold the whole build in the address. The letters in `CODE` in `builder.js` must not change, or links people have already sent will break.
+Share links hold the whole build in the address. The letters in `CODE` and `TCODE` in `builder.js` must not change, or links people have already sent will break.
