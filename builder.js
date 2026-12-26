@@ -91,6 +91,10 @@ function insertAt(base,id,x){
   return norm(best)}
 const without=(o,id)=>norm(o.flatMap(i=>i==id?gaps(units(id)*2):[i]));
 // ids stay unique across both frames
+// ---------- a second frame ----------
+// S is the frame being worked on. With two frames S.o holds the other one, S.me says which this is (1 or 2), and S.L how they join:
+// {t: a table in the row of frame 1 that leads to frame 2, side and p: where that row meets frame 2}
+const bareS=({o,L,me,...s})=>s, turnTo=s=>s.o?{...s.o,lids:s.lids,gas:s.gas,o:bareS(s),L:s.L,me:3-s.me}:s, first=s=>s.me==2?turnTo(s):s;
 const every=s=>s.o?[...parts(s),...parts(s.o)]:parts(s);
 const newId=(o,kd)=>{let n=1;while(o.includes(kd+n))n++;return kd+n};
 const MESH=['deep','shallow'], RACKABLE=['deep','shallow','tray','trayH','bamboo','bambooW','bambooH','box','shallowH','deepH'];
@@ -169,8 +173,19 @@ const hull=(q,shrink=.985)=>{const P=TABLE[kind(q.id)].pts,cx=P.reduce((a,p)=>a+
 // do two convex outlines overlap?
 function cross2(A,B){for(const P of[A,B])for(let i=0;i<P.length;i++){const[a,b]=P[i],[c,d]=P[(i+1)%P.length],nx=d-b,nz=a-c;if(!nx&&!nz)continue;const f=Q=>{let lo=1/0,hi=-1/0;for(const[x,z]of Q){const v=x*nx+z*nz;lo=Math.min(lo,v);hi=Math.max(hi,v)}return[lo,hi]},[l,h]=f(A),[m,n]=f(B);if(h<=m||n<=l)return false}return true}
 const rect=(x0,x1,z0,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+const hostRow=(a,L)=>a.edge.find(e=>isTable(e.id)&&(e.id==L.t||e.ch?.includes(L.t)));
+// where frame 2 stands, measured from frame 1: its chosen side meets the open end of the row; null while that row is lifted out
+function poseTwo(a,b,L){const e=hostRow(a,L);if(!e)return null;const h=from(rowAt(a,e).end,[0,GAP,0]),j=hookAt(b,L),t=h.t+Math.PI-j.t,q=from({x:0,z:0,t},[j.x,j.z,0]);return{x:h.x-q.x,z:h.z-q.z,t}}
+// the other frame's place as seen from this one
+function rel(s){if(!s.o)return null;if(s.me==1)return poseTwo(s,s.o,s.L);const q=poseTwo(s.o,s,s.L);if(!q)return null;const c=Math.cos(q.t),n=Math.sin(q.t);return{x:-q.x*c+q.z*n,z:-q.x*n-q.z*c,t:-q.t}}
+const moved=(q,P)=>P.map(([x,z])=>{const w=from(q,[x,z,0]);return[w.x,w.z]});
+// everything of one frame seen from above, as outlines
+function plan(s){const F=FRAMES[s.f],W=endX(s.f),D=F.d/2,out=[rect(-W,W,-D,D)];for(const e of s.edge)if(isTable(e.id)){for(const q of rowAt(s,e))out.push(hull(q))}else{const k=kind(e.id),w=PARTS[k].edge/2-2,o=k[0]=='e'?218:174;out.push(moved(hookAt(s,e),rect(-w,w,0,o)))}
+  for(const[l,r]of blocked(s))out.push(rect(l,r,D,D+110));return out}
+const apart=s=>{const q=rel(s);if(!q)return true;const A=plan(s),B=plan(s.o).map(P=>moved(q,P));return!A.some(a=>B.some(b=>cross2(a,b)))};
+const tablesFit=s=>tablesOwn(s)&&apart(s);
 // tables must stay clear of each other, the frame and whatever else is on its edge
-function tablesFit(s){const T=s.edge.filter(e=>isTable(e.id));if(!T.length)return true;if(T.some(e=>e.low&&!canLow(s,e)))return false;
+function tablesOwn(s){const T=s.edge.filter(e=>isTable(e.id));if(!T.length)return true;if(T.some(e=>e.low&&!canLow(s,e)))return false;
   const F=FRAMES[s.f],W=endX(s.f),D=F.d/2,fix=[rect(-W+4,W-4,-D+4,D-4)],all=[];
   for(const e of s.edge)if(!isTable(e.id)){const k=kind(e.id),w=PARTS[k].edge/2-2,o=k[0]=='e'?218:174;fix.push(e.side=='front'?rect(e.p-w,e.p+w,D,D+o):e.side=='back'?rect(e.p-w,e.p+w,-D-o,-D):e.side=='right'?rect(W,W+o,e.p-w,e.p+w):rect(-W-o,-W,e.p-w,e.p+w))}
   for(const[l,r]of blocked(s))fix.push(rect(l,r,D,D+110));
@@ -201,6 +216,7 @@ function binClear(s,b,H=hosts(s)){const h=H.find(q=>q.id==b.t),r=h&&rims(kind(h.
   for(const q of H)if(q.id!=h.id)out.push(SLIDES[kind(q.id)]?rect(-SLIDES[kind(q.id)]/2,SLIDES[kind(q.id)]/2,0,218).map(([x,z])=>{const w=from(q,[x,z,0]);return[w.x,w.z]}):hull(q));
   for(const e of s.edge)if(['hanger','paper'].includes(kind(e.id))){const q=hookAt(s,e),w=PARTS[kind(e.id)].edge/2;out.push(rect(-w,w,0,174).map(([x,z])=>{const o=from(q,[x,z,0]);return[o.x,o.z]}))}
   for(const[l,r]of blocked(s))out.push(rect(l,r,D,D+110));
+  {const q=rel(s);if(q){out.push(...plan(s.o).map(P=>moved(q,P)));const H2=hosts(s.o);for(const o of s.o.bins){const h=H2.find(h=>h.id==o.t);if(h)out.push(moved(q,binBox(binAt(h,o))))}}}
   for(const o of s.bins)if(o.id!=b.id){const q=H.find(q=>q.id==o.t);if(q&&rims(kind(q.id))[o.e])out.push(binBox(binAt(q,o)))}
   return!out.some(o=>cross2(B,o))}
 // nearest free place along one edge, or null
@@ -272,7 +288,11 @@ function clear(s,e,around){const kd=kind(e.id);if(Math.abs(e.p)>reach(s.f,e)+.01
   const me=shapesOf(s,e);for(const m of me)if(around.some(b=>touch(m,b)))return false;
   if(e.fr&&me.some(m=>m.y0<8-s.h))return false;
   const own=me.filter(m=>!['clamp','shaft','low','bar'].includes(m.n)&&kind(m.n)!='arm');return!own.some((m,i)=>own.some((b,j)=>j>i&&b.n!=m.n&&touch(m,b)))}
-const around=(s,id)=>[...solids(s),...s.tta.filter(e=>![].concat(id).includes(e.id)).flatMap(e=>shapesOf(s,e))];
+// the other frame's solid shapes, placed as they stand from here
+const seen=new WeakMap();
+function alien(s){const q=rel(s);if(!q)return[];const key=[q.x,q.z,q.t,s.h].join(),was=seen.get(s.o);if(was?.key==key)return was.v;const o=s.o,F=FRAMES[o.f],W=endX(o.f),dy=o.h-s.h;
+  const v=[...solids(o),{x0:-W,x1:W,z0:-F.d/2,z1:F.d/2,y0:-45,y1:1},...o.tta.flatMap(e=>shapesOf(o,e))].map(m=>{const y={y0:m.y0+dy,y1:m.y1+dy};if(m.R){const c=from(q,[m.cx,m.cz,0]);return{...y,cx:c.x,cz:c.z,R:m.R}}return{...y,P:moved(q,m.P||rect(m.x0,m.x1,m.z0,m.z1))}});seen.set(o,{key,v});return v}
+const around=(s,id)=>[...solids(s),...alien(s),...s.tta.filter(e=>![].concat(id).includes(e.id)).flatMap(e=>shapesOf(s,e))];
 // turn side trays until the stand fits; returns the stand or null
 function turned(s,e,A){if(e.fr)return frTurned(s,e,A);const ra=kind(e.id)=='side'?[e.r,...(e.up?TOPR:ANYR)]:[e.r],rb=e.un?[e.un.r,...ANYR]:[0];for(const r of ra)for(const u of rb){const n={...e,r,un:e.un&&{...e.un,r:u}};if(clear(s,n,A))return n}return null}
 // nearest place on one rail where the stand fits, or null
@@ -340,11 +360,13 @@ function frSockets(s,id){const kd=kind(id),P=PARTS[kd],out=[];if(FRAMES[s.f].sol
       if(kd=='pole'){if(j){if(i)return;const two=nid('pole');put(withFr(e,{[w]:f[w].map((q,z)=>[...q,z?two:id])}),x,y,{w,i},A)}else put(setPost(e,w,i,[...p.slice(0,n),id,...p.slice(n)]),x,y,{w,i},A)}
       else if(!j&&!endOf(p)){let n1=setPost(e,w,i,[...p,id]);for(const r of kd=='arm'?[w=='a'?armAim(s,e,i):4]:w=='a'?TOPR:ANYR)if(put(withFr(n1,{[RR[w]]:f[RR[w]].map((v,z)=>z==i?r:v)}),x,y,{w,i},A))break}});
     // across two clamps: a bracket or a half tray, on a pair, on two single stands, or with a second stand added to match
-    if(kd=='brkt'||P.half_)for(const w of['a','b']){const span=(g,move)=>{const n=poles(g.fr[w][0]),B=around(s,g._o||[g.id]);
+    if(kd=='brkt'||P.half_)for(const w of['a','b']){const span=(g,move)=>{const B=around(s,g._o||[g.id]),N=g.fr[w].map(poles),n=Math.max(...N);
+        // the shorter stack gets the shafts it needs to match
+        if(N[0]!=N[1]&&!g.fr[w].some(endOf))g={...withFr(g,{[w]:g.fr[w].map((q,z)=>[...q,...Array.from({length:n-N[z]},()=>nid('pole'))])}),_o:g._o};
         if(kd=='brkt'){if(!g.fr[J[w]]&&!g.fr[w].some(endOf)&&n==poles(g.fr[w][1]))return put(withFr(g,{[J[w]]:id}),0,tipY(w,n),{w,i:0},B,move);return false}
         let ok=false;for(let lv=0;lv<4*Math.min(n,poles(g.fr[w][1]));lv++)if(!g.fr.sp.some(o=>o.w==w&&o.lv==lv))ok=put(withFr(g,{sp:[...g.fr.sp,{id,w,lv}]}),0,lvY(w,lv),{w,i:0},B,move)||ok;return ok};
       if(f.c.length>1){span(e);continue}let ok=false;
-      for(const m of s.tta)if(m.fr&&m.fr.c.length<2&&m.id!=e.id&&m.side==e.side&&(m.p>e.p||e._o)&&poles(m.fr[w][0])==poles(f[w][0])&&!e._o)ok=span(frPair(e,m),true)||ok;
+      for(const m of s.tta)if(m.fr&&m.fr.c.length<2&&m.id!=e.id&&m.side==e.side&&m.p>e.p&&!e._o)ok=span(frPair(e,m),true)||ok;
       if(ok||kd!='brkt'||endOf(f[w][0])||s.tta.some(m=>m.fr&&m.id!=e.id&&m.fr.c.length<2&&m.side==e.side))continue;
       for(const d of[1,-1]){const m=stand(nid('clamp'),{side:e.side,p:e.p+d*325});m.fr[w]=[f[w][0].map(()=>nid('pole'))];const g=frPair(e,m);g._o=e._o||[e.id];if(span(g,true))break}}}
   return out}
@@ -404,10 +426,11 @@ const cross=e=>seat(S,e,other(e.side),e.p), flip=e=>e.un?null:seat(S,{...e,up:!e
 function frHtml(e){const f=e.fr,two=f.c.length>1,opt=['pole','arm','side','brkt'].map(k=>[k,frSockets(S,newId(every(S),k)).filter(q=>ttaIds(q[0]).includes(e.id))]);
   const row=(id,sub,x='')=>`<li class="on ${id==sel?'sel':''}" data-id="${id}"><div>${PARTS[kind(id)].name}<small>${sub}</small></div>${x}${btn('x',`Remove the ${PARTS[kind(id)].name}`,'×')}</li>`,turn=btn('spin','Turn','↻'),ud=id=>btn('dn','Lower','↓',!frGroove(e,id,-1))+btn('up','Raise','↑',!frGroove(e,id,1));
   const lr=i=>two?(i==0)==(e.side=='front')?'Left ':'Right ':'',cap=t=>t[0].toUpperCase()+t.slice(1),at=(w,i)=>cap(lr(i)+(two?w=='a'?'top':'underside':w=='a'?'on top':'underneath')),gr=(w,lv)=>`${w=='b'?'Below, g':'G'}roove ${lv+1}`;
-  const adds=(w,i)=>{const b=opt.filter(([,q])=>q.some(z=>z[3].w==w&&z[3].i==i)).map(([k])=>`<button data-a="add" data-k="${k}" data-w="${w}" data-i="${i}" aria-label="Add a ${PARTS[k].name}, ${at(w,i).toLowerCase()}">${{pole:'Shaft',arm:'Arm',side:'Tray',brkt:'Bracket'}[k]}</button>`).join('');return b?`<li class="on adds" data-id="${f.c[i]}"><small>${at(w,i)}</small>${b}</li>`:''};
-  return f.c.map((c,i)=>`<li class="${c==sel?'sel':''}" data-id="${c}"><div>TTA Clamp<small>${two?lr(i)+'of a pair, ':''}${e.side} rail</small></div>${i?'':btn('l','Slide left','←',!slide(e,-1))+btn('r','Slide right','→',!slide(e,1))}${btn('x','Remove this clamp and what is on it','×')}</li>`).join('')
+  const adds=(w,i)=>{const b=opt.filter(([,q])=>q.some(z=>z[3].w==w&&z[3].i==i)).map(([k])=>`<button data-a="add" data-k="${k}" data-w="${w}" data-i="${i}" aria-label="Add a ${PARTS[k].name}, ${at(w,i).toLowerCase()}">${{pole:'Shaft',arm:'Arm',side:'Tray',brkt:'Bracket'}[k]}</button>`).join('');return b?`<li class="on adds" data-id="${f.c[i]}"><small>${f[J[w]]?w=='a'?'Raise the bracket':'Lower the bracket':at(w,i)}</small>${b}</li>`:''};
+  const ord=e.side=='back'&&two?[1,0]:f.c.map((_,i)=>i); // left to right
+  return ord.map((i,n)=>[f.c[i],i,n]).map(([c,i,n])=>`<li class="${c==sel?'sel':''}" data-id="${c}"><div>TTA Clamp<small>${two?lr(i)+'of a pair, ':''}${e.side} rail</small></div>${n?'':btn('l','Slide left','←',!slide(e,-1))+btn('r','Slide right','→',!slide(e,1))}${btn('x','Remove this clamp and what is on it','×')}</li>`).join('')
    +['a','b'].map(w=>(f[J[w]]?row(f[J[w]],w=='a'?'Joins the tops':'Joins the undersides'):'')+f.sp.filter(o=>o.w==w).sort((a,b)=>b.lv-a.lv).map(o=>row(o.id,gr(w,o.lv),ud(o.id))).join('')
-     +f.c.map((_,i)=>f[w][i].map((id,j)=>row(id,kind(id)=='pole'?`${at(w,i)}, shaft ${j+1}`:at(w,i),kind(id)=='pole'?'':turn)).join('')+e.on.filter(o=>o.w==w&&o.s==i).map(o=>row(o.id,(two?lr(i)+'shaft, ':'')+gr(w,o.lv).toLowerCase(),(kind(o.id)=='cup'?turn:'')+ud(o.id))).join('')+adds(w,i)).join('')).join('')
+     +ord.map(i=>f[w][i].map((id,j)=>row(id,kind(id)=='pole'?`${at(w,i)}, shaft ${j+1}`:at(w,i),kind(id)=='pole'?'':turn)).join('')+e.on.filter(o=>o.w==w&&o.s==i).map(o=>row(o.id,(two?lr(i)+'shaft, ':'')+gr(w,o.lv).toLowerCase(),(kind(o.id)=='cup'?turn:'')+ud(o.id))).join('')+adds(w,i)).join('')).join('')
    +(cross(e)?`<li class="on" data-id="${e.id}"><button class="put" data-a="cross">Move to the ${other(e.side)}</button></li>`:'')}
 function ttaHtml(e){if(e.fr)return frHtml(e);const p=PARTS[kind(e.id)],b=(id,a,l,t,off)=>btn(a,l,t,off),row=(id,sub,x)=>{const q=PARTS[kind(id)];return`<li class="on ${id==sel?'sel':''}" data-id="${id}"><div>${q.name}<small>${sub}</small></div>${x}${btn('x',`Remove the ${q.name}`,'×')}</li>`},put=(a,t)=>`<li class="on" data-id="${e.id}"><button class="put" data-a="${a}">${t}</button></li>`,n=p.at.length;
   const ud=(id)=>btn('dn','Lower','↓',!regroove(e,id,-1))+btn('up','Raise','↑',!regroove(e,id,1)),turn=btn('spin','Turn','↻');
@@ -443,7 +466,14 @@ function reachDown(s){let d=Math.max(40,...s.order.map(i=>DEEP[kind(i)]||0));con
 const shelfTop=s=>s.h-reachDown(s);
 // shelves that no longer have room move down to the next setting, or come off
 function kitFix(s){if(!isKit(s))return s;const m=shelfTop(s),o=[];for(const y of[...s.sh].sort((a,b)=>b-a)){const q=SHELF.filter(v=>v<=y&&v<=m&&!o.includes(v)).pop();if(q)o.push(q)}o.sort((a,b)=>a-b);return''+o==''+s.sh?s:{...s,sh:o}}
-const clean=d=>{try{const s={...EMPTY,...d};if(s.hang&&kind(s.hang.id)=='rack')s.hang={pu:0,pl:2,...s.hang};const H=s.hang,ok=o=>Array.isArray(o)&&o.every(i=>isGap(i)||(PARTS[kind(i)]&&!isHang(i)&&!isEdge(i)&&!isTta(kind(i))));
+// both frames of a saved build; the second is left out when it no longer fits
+const clean=d=>{if(!d?.o)return cleanOne(d);const A=d.me==2?d.o:d,B=d.me==2?d:d.o,a=cleanOne(bareS(A)),b=cleanOne({...bareS(B),lids:a.lids,gas:a.gas}),L=d.L;
+  try{if(!hostRow(a,L)||!SIDE4.includes(L.side)||!Number.isFinite(L.p))return a;let n=fixL({...a,o:b,L:{t:L.t,side:L.side,p:L.p},me:1});if(new Set(every(n)).size!=every(n).length||!tablesFit(n))return a;
+    for(let i=0;i<2;i++){n=ttaFix(n);if(!n)return a;n=turnTo(binFix(n))}return d.me==2?turnTo(n):n}catch{return a}};
+const SIDE4=['left','right','front','back'], joinLim=(f,side)=>side=='left'||side=='right'?0:Math.max(0,(FRAMES[f].w-496)/2);
+// keep the row within the side of frame 2 that it meets
+const fixL=s=>{if(!s.o)return s;const l=joinLim((s.me==1?s.o:s).f,s.L.side);return Math.abs(s.L.p)<=l?s:{...s,L:{...s.L,p:Math.sign(s.L.p)*l}}};
+const cleanOne=d=>{try{const s=bareS({...EMPTY,...d});if(s.hang&&kind(s.hang.id)=='rack')s.hang={pu:0,pl:2,...s.hang};const H=s.hang,ok=o=>Array.isArray(o)&&o.every(i=>isGap(i)||(PARTS[kind(i)]&&!isHang(i)&&!isEdge(i)&&!isTta(kind(i))));
   if(!s.edge.every(e=>isEdge(e.id)&&PARTS[kind(e.id)].sides.includes(e.side)&&Number.isFinite(e.p)&&(!e.box||kind(e.box)=='box')&&(!e.ch?.length||(isTable(e.id)&&e.ch.every(isTable)))&&(!e.low||isTable(e.id)))||!FRAMES[s.f])return{...EMPTY};
   {let n={...s,edge:[]};for(const e of s.edge)for(const side of[e.side,...PARTS[kind(e.id)].sides]){const p=freeP(n,kind(e.id),side,e.p,true);if(p!=null){n={...n,edge:[...n.edge,{...e,side,p}]};break}}s.edge=n.edge} // older builds may have parts where a canister goes
 
@@ -458,21 +488,24 @@ const CODE={li:'1',liG:'2',bambooH:'3',teak:'4',burner:'a',grill:'b',dbl:'c',bbq
 const TCODE={tabL:'A',tabR:'B',tabLL:'C',tabRL:'D',cornL:'E',cornR:'F',angL:'G',angR:'H'}, ecode=k=>TCODE[k]||CODE[k], ekind=c=>KIND[c]||Object.keys(TCODE).find(k=>TCODE[k]==c);
 const KIND=Object.fromEntries(Object.entries(CODE).map(([k,c])=>[c,k])), SIDES={f:'front',b:'back',l:'left',r:'right'};
 // parts are letters, 0 is half a unit of open space, a capital is a mesh tray with a steel tray on top, _ is a rack shelf that was removed
-function encode(s){const rowC=o=>o.map(i=>isGap(i)?'0':s.cov[i]?CODE[kind(i)].toUpperCase():CODE[kind(i)]).join(''),H=s.hang;
+function encode(s){if(s.o){const a=first(s);return`${encode(bareS(a))}~${encode(a.o)}~${a.edge.indexOf(hostRow(a,a.L)).toString(36)}${a.L.side[0]}${String(Math.round(a.L.p*4)+5000).padStart(4,'0')}`}const rowC=o=>o.map(i=>isGap(i)?'0':s.cov[i]?CODE[kind(i)].toUpperCase():CODE[kind(i)]).join(''),H=s.hang;
   return[1,s.f,s.h,(s.lids?1:0)+(s.gas?4:0),rowC(s.order),H?CODE[kind(H.id)]+H.hx+(isRack(H)?`${H.pu}${H.pl}.${H.up?rowC(H.up):'_'}.${H.low?rowC(H.low):'_'}`:''):0,
     s.edge.map(e=>ecode(kind(e.id))+e.side[0]+String(Math.round(e.p*4)+5000).padStart(4,'0')+(e.box?'x':'')+(e.low?'l':'')+(e.ch||[]).map(i=>TCODE[kind(i)]).join('')).join('')||0,...(s.tta.length?['t'+s.tta.map(ttaCode).join('.')]:[]),...(s.bins.length?['g'+s.bins.map(b=>hosts(s).findIndex(h=>h.id==b.t).toString(36)+b.e+String(Math.round(b.p*4)+5000).padStart(4,'0')).join('')]:[]),...(isKit(s)?['k'+s.sh.map(y=>SHELF.indexOf(y)).join('')]:[]),'z'].join('-')}
 // returns a build, or null when the code is damaged
-function decode(c){try{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0-4]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0-4]+|_)\.([a-zA-Z0-4]+|_))?)-(0|(?:[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*)+)(?:-t([\w.]+))?(?:-g((?:[0-9a-z][01]\d{4})+))?(?:-k([0-3]{0,2}))?-z$/.exec(c);if(!m)return null;
-  const n={},cov={},id=k=>{if(!k)throw 0;n[k]=(n[k]||0)+1;return k+n[k]};
+function decode(c){try{const q=c.split('~'),n={};if(q.length==1){const s=read1(c,n);if(!s)return null;const t=clean(s);return parts(t).length==parts(s).length&&t.f==s.f&&t.h==s.h?t:null}
+  const j=/^([0-9a-z])([fblr])(\d{4})$/.exec(q[2]);if(q.length!=3||!j)return null;const a=read1(q[0],n),b=read1(q[1],n);if(!a||!b)return null;
+  const t=clean({...a,o:b,L:{t:a.edge[parseInt(j[1],36)].id,side:SIDES[j[2]],p:(+j[3]-5000)/4},me:1});return t.o&&every(t).length==parts(a).length+parts(b).length&&t.f==a.f&&t.h==a.h&&t.o.f==b.f&&t.o.h==b.h?t:null}catch{return null}}
+function read1(c,n){{const m=/^1-(\w+)-(\d+)-([0-7])-([a-zA-Z0-4]+)-(0|([a-z])(\d)(?:(\d)(\d)\.([a-zA-Z0-4]+|_)\.([a-zA-Z0-4]+|_))?)-(0|(?:[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*)+)(?:-t([\w.]+))?(?:-g((?:[0-9a-z][01]\d{4})+))?(?:-k([0-3]{0,2}))?-z$/.exec(c);if(!m)return null;
+  const cov={},id=k=>{if(!k)throw 0;n[k]=(n[k]||0)+1;return k+n[k]};
   const rowD=t=>norm([...t].map(c=>{if(c=='0')return'gap0';const l=c.toLowerCase(),i=id(KIND[l]);if(l!=c)cov[i]=id('tray');return i}));
   const order=rowD(m[4]),hang=m[5]=='0'?null:{id:id(KIND[m[6]]),hx:+m[7],...(m[8]?{pu:+m[8],pl:+m[9],up:m[10]=='_'?null:rowD(m[10]),low:m[11]=='_'?null:rowD(m[11])}:{})};
   const edge=m[12]=='0'?[]:m[12].match(/[a-zA-H][fblr]\d{4}x?l?(?:[A-H](?![fblr]\d))*/g).map(e=>{const t=e.slice(6);return{id:id(ekind(e[0])),side:SIDES[e[1]],p:(+e.slice(2,6)-5000)/4,box:t[0]=='x'?id('box'):null,...(t.includes('l')?{low:true}:{}),...(/[A-H]/.test(t)?{ch:t.replace(/[xl]/g,'').split('').map(c=>id(ekind(c)))}:{})}});
-  const s={f:m[1],h:+m[2],order,hang,cov,edge,tta:m[13]?m[13].split('.').map(t=>ttaParse(t,id)):[],lids:!!(m[3]&1),gas:!!(m[3]&4),bins:[],...(m[15]!=null?{sh:[...m[15]].map(i=>SHELF[i])}:{})};if(m[14]){const H=hosts(s);s.bins=m[14].match(/.{6}/g).map(b=>({id:id('bin'),t:H[parseInt(b[0],36)].id,e:+b[1],p:(+b.slice(2)-5000)/4}))}const t=clean(s);return parts(t).length==parts(s).length&&t.f==s.f&&t.h==s.h?t:null}catch{return null}}
+  const s={f:m[1],h:+m[2],order,hang,cov,edge,tta:m[13]?m[13].split('.').map(t=>ttaParse(t,id)):[],lids:!!(m[3]&1),gas:!!(m[3]&4),bins:[],...(m[15]!=null?{sh:[...m[15]].map(i=>SHELF[i])}:{})};if(m[14]){const H=hosts(s);s.bins=m[14].match(/.{6}/g).map(b=>({id:id('bin'),t:H[parseInt(b[0],36)].id,e:+b[1],p:(+b.slice(2)-5000)/4}))}return s}}
 
 let S={...EMPTY}, sel=null, past=[], sync=()=>{}, flash=0;
 const $=i=>document.getElementById(i), un=u=>u==.5?'Half unit':u+(u==1?' unit':' units');
 const open_=()=>FRAMES[S.f].slots-used(S.order);
-const say=(t,ms=3200)=>{clearTimeout(flash);const h=$('hint');h.innerHTML='';const b=document.createElement(t?'b':'span');b.textContent=t||(parts(S).length?'Drag a part to move it or pull it off, or the background to turn.':'Drag a part from the menu onto the frame, or tap one to add it.');h.append(b);if(t)flash=setTimeout(()=>say(),ms)};
+const say=(t,ms=3200)=>{clearTimeout(flash);const h=$('hint');h.innerHTML='';const b=document.createElement(t?'b':'span');b.textContent=t||(every(S).length?'Drag a part to move it or pull it off, or the background to turn.':'Drag a part from the menu onto the frame, or tap one to add it.');h.append(b);if(t)flash=setTimeout(()=>say(),ms)};
 const others=id=>({...S,edge:S.edge.filter(e=>e.id!=id)});
 function nextSide(id){const e=S.edge.find(q=>q.id==id),kd=kind(id),L=PARTS[kd].sides,i=L.indexOf(e.side);for(let j=1;j<L.length;j++){const side=L[(i+j)%L.length],p=freeP(others(id),kd,side,e.p);if(p!=null)return{side,p}}return null}
 function nudge(id,d){const e=S.edge.find(q=>q.id==id),kd=kind(id),lim=(sideLen(S.f,e.side)-PARTS[kd].edge)/2;for(let x=e.p+d*50;Math.abs(x)<=lim+50;x+=d*50){const p=freeP(others(id),kd,e.side,x);if(p!=null&&(p-e.p)*d>1)return p}return null}
@@ -485,8 +518,8 @@ function rowHtml(r){const o=row(S,r);let h='',run=0;const end=()=>{if(run)h+=`<l
     if(t)h+=`<li class="on ${t==sel?'sel':''}" data-id="${t}"><div>Stainless Tray<small>Resting on top</small></div>${btn('x','Remove the tray on top','×')}</li>`;
     else if(isMesh(id))h+=`<li class="on" data-id="${id}"><button class="put" data-a="cover">Put a steel tray on top</button></li>`});end();return h}
 function panel(){
-  const o=S.order, left=open_(), F=FRAMES[S.f], H=S.hang, all=parts(S);
-  $('fill').textContent=left==F.slots?(all.length?`0 of ${F.slots} units`:'Empty'):left?`${F.slots-left} of ${F.slots} units`:'Full';
+  const o=S.order, left=open_(), F=FRAMES[S.f], H=S.hang, mine=parts(S), all=every(S);twoPanel();
+  $('fill').textContent=left==F.slots?(mine.length?`0 of ${F.slots} units`:'Empty'):left?`${F.slots-left} of ${F.slots} units`:'Full';
   $('frames').innerHTML=Object.entries(FRAMES).map(([k,f])=>`<button id="f-${k}" data-f="${k}" aria-pressed="${S.f==k}" ${used(o)>f.slots||(H&&f.slots<3)||!inFrame(S,k)?`disabled title="${H&&f.solo||S.tta.length&&f.solo?'Remove hanging and clamp-on parts first':'Remove parts first'}"`:''}>${f.label}<span>${f.sub}</span></button>`).join('');
   $('fillwood').hidden=!F.set||!left;
   $('shelves').hidden=!F.kit;if(F.kit){const m=shelfTop(S);$('sh').innerHTML=SHELF.map(y=>`<button data-y="${y}" aria-pressed="${S.sh.includes(y)}" ${y>m?`disabled title="No room under what's above"`:''}>${y}<span>mm</span></button>`).join('')}
@@ -506,20 +539,46 @@ function panel(){
   $('lids').hidden=!has('box');$('gas').hidden=!has('burner','dbl','li','liG');$('optbox').hidden=!has('box','burner','dbl','li','liG');
   for(const k of['lids','gas'])$(k).setAttribute('aria-pressed',S[k]);
   $('undo').disabled=!past.length;$('clear').disabled=$('share').disabled=!all.length;
-  for(const b of tiles){const n=b.dataset.k=='adjust'?S.edge.filter(e=>e.low).length:all.filter(i=>kind(i)==(b.dataset.k=='grid'?'liG':b.dataset.k)||b.dataset.k=='li'&&kind(i)=='liG').length;b.lastChild.textContent=n||'';b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k))}
+  for(const b of tiles){const n=b.dataset.k=='adjust'?[...S.edge,...(S.o?.edge||[])].filter(e=>e.low).length:all.filter(i=>kind(i)==(b.dataset.k=='grid'?'liG':b.dataset.k)||b.dataset.k=='li'&&kind(i)=='liG').length;b.lastChild.textContent=n||'';b.setAttribute('aria-disabled',!canAdd(S,b.dataset.k))}
   $('framenow').textContent=F.kit||F.solo?F.label:`${F.label}, ${F.sub.toLowerCase()}`;$('legsnow').textContent=`${S.h} mm, ${LEGS[S.h][0].toLowerCase()}`;
 }
 // once a shared build is changed it is yours, so the link leaves the address bar
 const save=()=>{if(!window.claude&&location.search)history.replaceState(null,'',location.pathname);window.claude?.hot?.snapshot?.(()=>S);try{localStorage.setItem('igt-build-v2',JSON.stringify(S))}catch{}};
 // live=true updates the picture during a drag without adding an undo step
-function set(p,live){const n={...S,...p};
+function set(p,live){let n={...S,...p};if(n.o){const f=fixL(n);if(f!=n){p={...p,L:f.L};n=f}}
+  if(!live&&n.o&&!hostRow(first(n),n.L)){panel();sync();say('That table joins the two frames. Remove the second frame first.',4500);return false}
+  if(!live&&tablesOwn(n)&&!apart(n)){panel();sync();say('The two frames would run into each other there.');return false}
   if(!live&&!tablesFit(n)){panel();sync();say(n.h!=S.h?'A lowered table can\'t go that low. Raise it first.':'The extension tables would run into something there.');return false}
   // clamps slide out of the way of whatever was moved; when they can't, nothing changes
   if(!live&&n.tta.length){const f=ttaFix(n);if(!f){panel();sync();say('A TTA clamp is in the way. Move or remove it first.');return false}p={...p,tta:f.tta}}
   if(!live&&n.bins.length)p={...p,bins:binFix({...n,...p}).bins};
+  // the other frame's clamps and garbage frames make room too
+  if(!live&&n.o){let m=turnTo({...S,...p});if(m.tta.length||m.bins.length){m=ttaFix(m);if(!m){panel();sync();say('A TTA clamp on the other frame is in the way. Move or remove it first.');return false}p={...p,o:bareS(binFix(m))}}}
   let moved=false;if(!live){const n2={...S,...p},f=kitFix(n2);if(f!=n2){moved=''+n2.sh==''+S.sh&&n2.f==S.f;p={...p,sh:f.sh}}}
   if(!live){past.push(S);if(past.length>60)past.shift()}S={...S,...p};panel();sync();if(!live){save();say(moved?'The steel shelves moved to make room.':'')}}
 const why=kd=>PARTS[kd].grid?gridWhy(S):kd=='teak'&&S.f!='slim'?'The teak pieces are cut for the IGT Slim. Pick that frame to use them.':FRAMES[S.f].bare&&PARTS[kd].edge?'Nothing attaches to the sides of the IGT Slim.':PARTS[kd].bin?binWhy(S):PARTS[kd].adj?adjustWhy(S):TABLE[kd]?'There is no free spot for that table. Remove something from the edge first.':isTta(kd)?ttaWhy(S,kd):PARTS[kd].edge?(FRAMES[S.f].slots<PARTS[kd].minSlots?`The ${PARTS[kd].name} needs a three or four-unit frame.`:`No room left on the edge for the ${PARTS[kd].name}.`):PARTS[kd].hang?cantHang(S,kd):`No room for the ${PARTS[kd].name}. It needs ${un(PARTS[kd].u).toLowerCase()}.`;
+// ---------- the second frame in the menu ----------
+const rowsOut=a=>a.edge.filter(e=>isTable(e.id)), rowH=(a,e)=>a.h-drop(a,e), sideName=sd=>sd=='left'||sd=='right'?`${sd} end`:`${sd} rail`;
+// the first way frame 2 can meet the end of a row: end to end if there is room, else along a rail
+function joinAt(n,t,from4=SIDE4){for(const side of from4)for(const p of[0,...[1,-1].map(d=>d*joinLim(n.o.f,side))]){const m={...n,L:{t,side,p}};if(tablesFit(m))return m}return null}
+function addSecond(){if(FRAMES[S.f].bare)return say('Nothing hooks onto the IGT Slim, so it can only be the second frame.');let a=S,made=false,R=rowsOut(a);
+  const two=(a,e)=>{const h=rowH(a,e),f=a.f=='kit4'?'std4':a.f;return joinAt({...a,me:1,o:{...EMPTY,f,h:heightOk(f,h)?h:a.h,order:norm(gaps(FRAMES[f].slots*2)),lids:a.lids,gas:a.gas},L:null},e.id)};
+  let n=null;for(const e of[...R].sort((x,y)=>(y.id==sel||y.ch?.includes(sel))-(x.id==sel||x.ch?.includes(sel))))if(n=two(a,e))break;
+  if(!n)for(const kd of['cornL','cornR','tabR'])for(const side of['right','left','front','back']){if(n)break;const id=newId(every(a),kd),E=attach(a,{id,box:null},side,0);if(!E)continue;const b={...a,edge:E};if(!tablesFit(b)||(b.tta.length&&!ttaFix(b)))continue;n=two(b,E.find(e=>e.id==id));made=!!n}
+  if(!n)return say('There is no room to join a second frame here. Free an end or a rail of this one first.',4500);
+  sel=null;if(set(turnTo(n))!==false){flashFrame();say(made?'A corner table joins the two. Now choose the second frame, its legs and its parts.':'Now choose the second frame, its legs and its parts.',6000)}}
+function goTo(i){if(!S.o||S.me==i)return;S=turnTo(S);sel=null;panel();sync();save();flashFrame()}
+let flashFrame=()=>{};
+const joinNext=()=>{const n=first(S),i=SIDE4.indexOf(n.L.side);return joinAt(n,n.L.t,[1,2,3].map(j=>SIDE4[(i+j)%4]))};
+const joinSlide=d=>{const n=first(S),l=joinLim(n.o.f,n.L.side);for(let p=n.L.p+d*50;Math.abs(p)<l+50;p+=d*50){const m={...n,L:{...n.L,p:Math.max(-l,Math.min(l,p))}};if(Math.abs(m.L.p-n.L.p)>1&&tablesFit(m))return m}return null};
+const joinRow=()=>{const n=first(S),R=rowsOut(n),i=R.indexOf(hostRow(n,n.L));for(let j=1;j<R.length;j++){const m=joinAt(n,R[(i+j)%R.length].id,[n.L.side,...SIDE4]);if(m)return m}return null};
+function twoPanel(){const two=!!S.o;$('which').hidden=!two;$('add2').hidden=two;$('join').hidden=!two;if(!two)return;const a=first(S),e=hostRow(a,a.L);
+  for(const i of[1,2]){const f=FRAMES[(S.me==i?S:S.o).f];$('w'+i).innerHTML=`Frame ${i}<span>${f.kit||f.solo?f.label:f.label+', '+f.sub.toLowerCase()}</span>`;$('w'+i).setAttribute('aria-pressed',S.me==i)}
+  if(!e)return;const t=PARTS[kind([e.id,...(e.ch||[])].at(-1))].name,d=a.o.h-rowH(a,e),lr=a.L.side=='left'||a.L.side=='right';
+  $('join').innerHTML=`<h3>How they join</h3><ul><li><div>${t}<small>Meets the ${sideName(a.L.side)} of frame 2${d?`, which stands ${Math.abs(d)} mm ${d>0?'higher':'lower'}`:''}</small></div>${btn('j-1','Slide frame 2 one way','←',lr||!joinSlide(-1))}${btn('j1','Slide frame 2 the other way','→',lr||!joinSlide(1))}${btn('jt','Turn frame 2','↻',!joinNext())}</li>${rowsOut(a).length>1&&joinRow()?'<li class="on"><button class="put" data-a="jr">Move frame 2 to another table</button></li>':''}</ul><button id="rm2" class="put" data-a="rm2">Remove the second frame</button>`}
+$('add2').onclick=addSecond;$('which').onclick=e=>{const i=+e.target.closest('button')?.dataset.i;if(i)goTo(i)};
+$('join').onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;if(a=='rm2'){sel=null;set({...first(S),o:undefined,L:undefined,me:undefined});return $('add2').focus()}
+  const m=a=='jt'?joinNext():a=='jr'?joinRow():joinSlide(+a.slice(1));if(!m)return;set(S.me==2?turnTo(m):m);($('join').querySelector(`[data-a="${a}"]:enabled`)||$('join').querySelector('button:enabled')).focus()};
 function addPart(kd){if(!canAdd(S,kd))return say(why(kd));if(PARTS[kd].grid){const n=gridAdd(S);sel='liG1';return set(n)}
   if(PARTS[kd].adj){const e=adjustable(S);sel=e.id;set(lower(S,e,true));return say(`Lowered to ${DOWN[S.h]} mm.`)}const id=newId(every(S),kd);let s=PARTS[kd].bin?binAdd(S,id):TABLE[kd]?tableAdd(S,id):isTta(kd)||PARTS[kd].half_?ttaAdd(S,kd,id):null,fuel=false;const eh=S.edge.find(e=>kind(e.id)=='hanger'&&!e.box);
   if(s);else if(PARTS[kd].edge)s={...S,edge:spotFor(S,kd,id)};
@@ -564,7 +623,7 @@ for(const list of[$('order'),$('under'),$('edge')])list.onclick=e=>{const cut=e.
   const q=list.querySelector(`[data-id="${id}"]`);(q.querySelector(`[data-a="${a}"]:enabled`)||q.querySelector('button:enabled')).focus()};
 $('tta').onclick=ttaClick;
 for(const k of['lids','gas'])$(k).onclick=()=>set({[k]:!S[k]});
-$('clear').onclick=()=>{sel=null;set({order:norm(gaps(FRAMES[S.f].slots*2)),hang:null,cov:{},edge:[],tta:[],bins:[]})};
+$('clear').onclick=()=>{sel=null;const a=first(S);set({...a,o:undefined,L:undefined,me:undefined,order:norm(gaps(FRAMES[a.f].slots*2)),hang:null,cov:{},edge:[],tta:[],bins:[]})};
 $('undo').onclick=()=>{if(past.length){S=past.pop();panel();sync();save();say()}};
 
 
@@ -586,13 +645,13 @@ $('share').onclick=async()=>{if(window.claude)return say('Share links start work
   if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{return await navigator.share({title:document.title,url})}catch(e){if(e.name=='AbortError')return}
   try{await navigator.clipboard.writeText(url);done('Link copied')}catch{$('linkbox').hidden=false;$('link').value=url;$('link').focus();$('link').select()}};
 let mine=null;const keepMine=s=>{mine=s;try{s?sessionStorage.setItem('igt-mine',JSON.stringify(s)):sessionStorage.removeItem('igt-mine')}catch{}$('shared').hidden=!s};
-$('back').onclick=()=>{sel=null;set({...mine});keepMine(null)};
+$('back').onclick=()=>{sel=null;set({o:undefined,L:undefined,me:undefined,...mine});keepMine(null)};
 // opening a link shows that build; your own stays one tap away
 // ?new always opens an empty frame
-function openLink(own){if(!window.claude&&new URLSearchParams(location.search).has('new')){if(parts(own).length)keepMine(own);return[clean({}),'']}const c=window.claude?null:new URLSearchParams(location.search).get('b');
+function openLink(own){if(!window.claude&&new URLSearchParams(location.search).has('new')){if(every(own).length)keepMine(own);return[clean({}),'']}const c=window.claude?null:new URLSearchParams(location.search).get('b');
   if(!c){try{const m=JSON.parse(sessionStorage.getItem('igt-mine'));if(m)keepMine(clean(m))}catch{}return[own,'']}
   const s=decode(c);if(!s){history.replaceState(null,'',location.pathname);return[own,'That link is incomplete or damaged. Ask for it to be sent again.']}
-  if(parts(own).length&&encode(own)!=encode(s))keepMine(own);return[s,'This is a shared build. Change anything you like, the original stays as it was.']}
+  if(every(own).length&&encode(own)!=encode(s))keepMine(own);return[s,'This is a shared build. Change anything you like, the original stays as it was.']}
 // ---------- 3D: 1 scene unit = 100 mm ----------
 let startTrayDrag=null;
 function start3d(){
@@ -923,10 +982,11 @@ make.adjust=g=>{for(const x of[-28,28]){add(g,cyl(12.7,12.7,300,32),tube,x,-150,
 const TTAHIT={bin:[[3.2,.5,1.75,0,0,.9]],uframe:[...[-162.5,162.5].map(x=>[.5,4.6,.5,x*k,1.6,-.22]),[3.4,.35,.35,0,3.87,-.22],[3.4,.35,.35,0,-1.1,-.22]],lantern:[[.55,4.4,.55,0,1.4,-.22]],clamp:[[.62,1.1,.62,0,-.1,-.2]],pole:[[.4,2.9,.4,0,1.5,0]],arm:[[.5,2,1.5,0,1,-.4],[.5,2.4,.5,0,3,-1.1]],brkt:[[3.5,.45,.45,0,.5,0]],screen:[[7.6,2.3,.25,0,1.15,-.38],[.6,1.1,.6,-2.9,-.1,-.2],[.6,1.1,.6,2.9,-.1,-.2]],side:[[.6,1.1,.6,0,-.1,-.2]],shallowH:[[1.14,.5,3.5,0,-.2,0]],deepH:[[1.14,1.35,3.5,0,-.65,0]],cyl:[[.7,1.15,.7,0,.55,0]],cup:[[.4,.4,.5,0,0,.02]]};
 
 // ---------- frames ----------
-const top=new T.Group();scene.add(top);let shell=null, feet=null, legs=[], built=null;
+// Each frame has its own set of these; use(i) switches to frame i. root carries the whole frame, top everything at table height.
+let root=new T.Group(), top=new T.Group(), shell=null, feet=null, legs=[], built=null;scene.add(root);root.add(top);
 function buildFrame(key){
  if(built==key)return;built=key;for(const g of[shell,feet])if(g){g.parent.remove(g);g.traverse(m=>m.geometry?.dispose())}
- shell=new T.Group();top.add(shell);feet=new T.Group();scene.add(feet);legs=[];
+ shell=new T.Group();top.add(shell);feet=new T.Group();root.add(feet);legs=[];
  const {w,d,h,slots}=FRAMES[key],col=key.startsWith('col'),kit=!!FRAMES[key].kit,LX=slots*UNIT/2,HX=LX-LEGIN,o=180,e=d/2,LZ=(o+e)/2,E=LX+(col?6:0),L=2*E,u=w/2-E,Z=e-(col?4.5:6.5),q=shell;
  if(FRAMES[key].solo){shown='';return key=='slim'?slim(q,feet):entry(q,feet)}
  // extruded rail: flat top, slot along the outer edge, ledge on the inner edge
@@ -1021,6 +1081,11 @@ const groupOf=id=>{let g=ids.get(id);if(!g){g=new T.Group();g.userData={id,l:new
   if(kd=='side'||kd=='cup')for(const u of kd=='side'?[.5,-.68]:[0]){const h=new T.Mesh(new T.CylinderGeometry(kd=='side'?1:.63,kd=='side'?1:.63,.16,24),new T.MeshBasicMaterial({visible:false}));h.position.set(0,u,kd=='side'?-.55:-.9);h.userData={g,up:kd=='side'?u>0:null};g.userData.arm.add(h);hits.push(h)}
   g.visible=false;top.add(g);ids.set(id,g)}return g};
 let need=true;
+let H=S.h*k;const V=[null,null];let cur=0;V[1]={root:new T.Group(),top:new T.Group(),shell:null,feet:null,legs:[],built:null,racks:null,bars:[],shown:'',H:null};scene.add(V[1].root);V[1].root.add(V[1].top);
+function use(i){if(i==cur)return;V[cur]={root,top,shell,feet,legs,built,racks,bars,shown,H};({root,top,shell,feet,legs,built,racks,bars,shown,H}=V[i]);cur=i}
+const mineI=()=>S.o?S.me-1:0, rootOf=i=>i==cur?root:V[i].root, topOf=i=>i==cur?top:V[i].top;
+// run something for each frame as if it were the one being worked on
+function both(fn){const keep=S,at=mineI(),n=S.o?[S.me==1?S:turnTo(S),S.me==2?S:turnTo(S)]:[S];rootOf(1).visible=!!S.o;n.forEach((s,i)=>{use(i);S=s;if(H===null)H=s.h*k;fn(i)});S=keep;use(at)}
 const spot=new T.Mesh(new T.PlaneGeometry(1,3.6),new T.MeshBasicMaterial({color:0x2f7df6,transparent:true,opacity:.4,depthWrite:false}));spot.rotation.x=-Math.PI/2;spot.position.y=.03;spot.visible=false;top.add(spot);
 
 // red blocks over the parts of the front rail that a canister needs, shown while something is dragged along the edge
@@ -1038,16 +1103,18 @@ const showNoGo=on=>{const z=on?blocked(S):[];noGo.forEach((m,i)=>{m.visible=!!z[
 R.setPixelRatio(Math.min(devicePixelRatio,2));$('msg').remove();stage.prepend(R.domElement);
 
 // ---------- dragging ----------
-const el=R.domElement;let drag=null,H=S.h*k,lift=0,view=null;
+const el=R.domElement;let drag=null,lift=0,view=null;
 const ray=new T.Raycaster(), plane=new T.Plane(new T.Vector3(0,1,0)), hitP=new T.Vector3();
 const inside_=e=>{const b=el.getBoundingClientRect();return e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom};
-const cast_=e=>{const b=el.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam)};
+const cast_=e=>{const b=el.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),cam);wray.copy(ray.ray);local()};
+// the pointer's ray in the coordinates of the frame being worked on
+const wray=new T.Ray(), local=()=>{root.updateMatrixWorld();ray.ray.copy(wray).applyMatrix4(root.matrixWorld.clone().invert())};
 const level=y=>{plane.normal.set(0,1,0);plane.constant=-y;return ray.ray.intersectPlane(plane,hitP)}; // where the pointer meets a horizontal plane
 const face=z=>{plane.normal.set(0,0,1);plane.constant=-z;return ray.ray.intersectPlane(plane,hitP)};   // and a plane facing the viewer
 let hitAt=new T.Vector3();
-const pickHit=()=>{const q=ray.intersectObjects(hits.filter(h=>h.userData.g.visible&&!(h.userData.own&&h.userData.g.userData.nc)&&(!h.userData.lv||S.hang?.[h.userData.lv])&&(h.userData.up==null||h.userData.up==h.userData.g.userData.up)),false)[0];if(q)hitAt.copy(q.point);return q?.object.userData};
+const pickHit=()=>{ray.ray.copy(wray);scene.updateMatrixWorld();const q=ray.intersectObjects(hits.filter(h=>h.userData.g.visible&&!(h.userData.own&&h.userData.g.userData.nc)&&(!h.userData.lv||(h.userData.g.parent===top?S:S.o)?.hang?.[h.userData.lv])&&(h.userData.up==null||h.userData.up==h.userData.g.userData.up)),false)[0];if(q)hitAt.copy(q.point);local();return q?.object.userData};
 const steep=()=>Math.abs(ray.ray.direction.z)<.35;
-function begin(id,off,fresh){const before=S;sel=id;const fr=!fresh&&kind(id)=='clamp'&&S.tta.find(e=>e.fr?.c.includes(id));if(fr)id=fr.id;const g=groupOf(id);drag={id,g,off,fresh,before,base:fresh?S:fr?{...S,tta:S.tta.filter(e=>e!=fr)}:take(S,id),out:fresh,hang:isHang(id),edge:isEdge(id),tta:isTta(kind(id))||S.tta.some(e=>ttaIds(e).includes(id)),stand:PARTS[kind(id)].stand,y:g.position.y};C.enabled=false;el.style.cursor='grabbing';if(drag.edge&&PARTS[kind(id)].sides.includes('front'))showNoGo(true);panel();need=true}
+function begin(id,off,fresh){const before=S;sel=id;const fr=!fresh&&kind(id)=='clamp'&&S.tta.find(e=>e.fr?.c.includes(id));if(fr)id=fr.id;const g=groupOf(id);drag={id,g,off,fresh,before,base:fresh?S:fr?{...S,tta:S.tta.filter(e=>e!=fr)}:take(S,id),out:fresh,hang:isHang(id),edge:isEdge(id),tta:isTta(kind(id))||S.tta.some(e=>ttaIds(e).includes(id)),stand:PARTS[kind(id)].stand,y:g.position.y};top.add(g,spot,...noGo);C.enabled=false;el.style.cursor='grabbing';if(drag.edge&&PARTS[kind(id)].sides.includes('front'))showNoGo(true);panel();need=true}
 // while a part is dragged, clamps slide aside for it and come back when it moves on
 const show=s=>{if(drag.before.bins.length&&kind(drag.id)!='bin')s={...s,bins:binFix({...s,bins:drag.before.bins}).bins};
   if(s.tta.length&&!drag.tta&&s.tta===drag.base.tta){const f=ttaFix({...s,tta:drag.before.tta});if(!f){say('A TTA clamp is in the way. Move or remove it first.');return}s=f}
@@ -1096,7 +1163,7 @@ function moveBin(){const b=drag.base,H_=hosts(b);let best=null,bd=1.6;
   show(b);drag.out=true;const p=level(H);if(p&&p.distanceTo(cam.position)<80){g.position.x=p.x;g.position.z=p.z}drag.y=.5;say(drag.fresh?H_.some(h=>rims(kind(h.id)).length)?'Bring it to a straight edge of an extension.':binWhy(b):'Let go to remove this part')}
 // a tray or clip snaps to the closest free groove on screen
 function moveClip(){const v=new T.Vector3();let best=null,bs=.16;const m=drag.mouse;
-  for(const[n,x,y]of drag.spots??=kind(drag.id)=='side'?frSockets(drag.base,drag.id):sockets(drag.base,drag.id)){const[a,b]=onStand(n,x);v.set(a,H+(CTOP+y)*k,b).project(cam);const d=Math.hypot((v.x-m.x)*cam.aspect,v.y-m.y);if(d<bs){bs=d;best=[n,x,y,a,b]}}
+  for(const[n,x,y]of drag.spots??=kind(drag.id)=='side'?frSockets(drag.base,drag.id):sockets(drag.base,drag.id)){const[a,b]=onStand(n,x);root.localToWorld(v.set(a,H+(CTOP+y)*k,b)).project(cam);const d=Math.hypot((v.x-m.x)*cam.aspect,v.y-m.y);if(d<bs){bs=d;best=[n,x,y,a,b]}}
   if(!best)return false;const[n,,y,a,b]=best;show(swap(drag.base,n));drag.out=false;spot.visible=false;drag.g.position.x=a;drag.g.position.z=b;drag.y=(CTOP+y)*k;drag.g.rotation.y=TURN[n.side]+(PARTS[kind(drag.id)].half_?Math.PI/2:0);
   if(n.fr){const q=frLay(n).find(q=>q.id==drag.id);if(q.rail){const r=railAt(n),z=n.side=='front'?1:-1;drag.g.position.x=r[0]+z*q.x*k;drag.g.position.z=r[1]}drag.y=q.y*k;poseAll(n)}else pose(drag.g,n.on.find(o=>o.id==drag.id));return true}
 // each piece of a free stand: x along the rail, height from the table top, which way it points; rail: drawn from the rail's edge
@@ -1114,7 +1181,13 @@ function target(){const F=FRAMES[S.f],kd=kind(drag.id),W=F.w/2*k,b=drag.base,p=l
   if(near&&Math.abs(p.z)<F.d/2*k&&Math.abs(p.x)<W)return near;
   if(isRack(b.hang)&&accepts('up',kd)&&!steep()){const q=face(1.83),c=hangX(b)*k;if(q&&Math.abs(q.x-c)<3.1&&q.y<H-.3&&q.y>H-5.8)return{r:lone(b.hang)?(b.hang.up?'up':'low'):q.y>H+(rowY('up')+rowY('low'))/2?'up':'low',x:q.x-c}}
   return near}
-function move(e){const on=inside_(e);if(on)cast_(e);const g=drag.g,F=FRAMES[S.f];need=true;
+// how far the pointer is from each frame, measured on its table top
+const nearness=()=>[0,1].map(i=>{const r=rootOf(i),s=S.me-1==i?S:S.o,h=s.h*k;r.updateMatrixWorld();const q=wray.clone().applyMatrix4(r.matrixWorld.clone().invert()),t=(h-q.origin.y)/q.direction.y;if(!(t>0))return 1e9;
+  return Math.hypot(Math.max(0,Math.abs(q.origin.x+q.direction.x*t)-endX(s.f)*k),Math.max(0,Math.abs(q.origin.z+q.direction.z*t)-FRAMES[s.f].d/2*k))});
+const canCross=()=>S.o&&!drag.hang&&!drag.lv&&!['liG','teak'].includes(kind(drag.id))&&!(isTable(drag.id)&&hostHas(drag.before,drag.id));
+const hostHas=(s,id)=>{const a=first(s),e=s.o&&hostRow(a,a.L);return!!e&&(e.id==id||!!e.ch?.includes(id))};
+function crossOver(){S=turnTo(drag.base);drag.base=S;drag.before=turnTo(drag.before);drag.spots=null;drag.out=true;use(mineI());top.add(drag.g,spot,...noGo);spot.visible=false;local();if(drag.edge)showNoGo(true);panel();sync()}
+function move(e){const on=inside_(e);if(on)cast_(e);if(on&&canCross()){const d=nearness(),me=S.me-1;if(d[1-me]<d[me]-.6)crossOver()}const g=drag.g,F=FRAMES[S.f];need=true;
   // a shelf pulled well below the rack, or off the picture, comes off; the rack and the other shelf stay
   if(drag.mode=='lv'&&!lone(drag.before.hang)){const p=on&&face(1.83),off=!p||(H-p.y)/k>SLOTY[2]+150;
     if(off){drag.keep??=S.hang;drag.out=false;g.visible=true;show(dropShelf(drag.before,drag.lv));return say('Let go to remove this shelf')}
@@ -1151,28 +1224,31 @@ function move(e){const on=inside_(e);if(on)cast_(e);const g=drag.g,F=FRAMES[S.f]
   drag.out=!s;
   if(s)show(s);else{show(b);spot.visible=false;const p=level(H);if(p&&p.distanceTo(cam.position)<60){g.position.x=p.x-drag.off;g.position.z=p.z}drag.y=.4;if(!drag.fresh)say('Let go to remove this part')}}
 function end(cancel){if(!drag)return;const{id,before,out,hang,lv}=drag;let s=cancel?before:S;if(!cancel&&out)s=take(S,id);drag=null;showNoGo(false);C.enabled=true;el.style.cursor='';spot.visible=false;need=true;
-  s=prune(s);S=before;const key=q=>JSON.stringify([q.order,q.hang,q.cov,q.edge,q.tta,q.bins]);
-  if(key(s)!=key(before)){if(out)sel=null;set({order:s.order,hang:s.hang,cov:s.cov,edge:s.edge,tta:s.tta,bins:s.bins});if(!out&&clash(S)&&(hang||kind(id)=='dbl'))say('The fuel canisters hit the hanging part here.')}else{panel();sync();say(lv&&!cancel?lone(S.hang)?'Drag this shelf up or down to another slot.':'Drag this shelf up or down to another slot, or down off the rack to remove it.':'',4500)}}
-el.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;cast_(e);const ph=pickHit(),g=ph?.g;if(!g)return;const id=g.userData.id,r=rowOf(S,id),p=isHang(id)?(steep()?level(H):face(1.8)):r=='up'||r=='low'?face(1.83):level(H+g.position.y)||hitAt;const ha=hitAt.clone();if(!p)return;el.setPointerCapture(e.pointerId);begin(id,p.x-g.position.x,false);if(isTable(id)){const t=drag.before.edge.find(q=>q.id==id||q.ch?.includes(id)),i=t.id==id?-1:t.ch.indexOf(id);drag.was=i<0?t:null;drag.tail=(t.ch||[]).slice(i+1);Object.assign(drag,{gx:ha.x-g.position.x,gy:ha.y-H,goz:ha.z-g.position.z,gz:ha.z})}
+  s=prune(s);S=before;const key1=q=>[q.order,q.hang,q.cov,q.edge,q.tta,q.bins],key=q=>JSON.stringify([key1(q),q.o?key1(q.o):0]);
+  if(key(s)!=key(before)){if(out)sel=null;if(set({...s})===false)return;if(!out&&clash(S)&&(hang||kind(id)=='dbl'))say('The fuel canisters hit the hanging part here.')}else{panel();sync();say(lv&&!cancel?lone(S.hang)?'Drag this shelf up or down to another slot.':'Drag this shelf up or down to another slot, or down off the rack to remove it.':'',4500)}}
+el.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;cast_(e);const ph=pickHit(),g=ph?.g;if(!g){press=S.o?[e.clientX,e.clientY]:null;return}if(S.o&&g.parent!==top){S=turnTo(S);use(mineI());local()}const id=g.userData.id,r=rowOf(S,id),p=isHang(id)?(steep()?level(H):face(1.8)):r=='up'||r=='low'?face(1.83):level(H+g.position.y)||hitAt;const ha=root.worldToLocal(hitAt.clone());if(!p)return;el.setPointerCapture(e.pointerId);begin(id,p.x-g.position.x,false);if(isTable(id)){const t=drag.before.edge.find(q=>q.id==id||q.ch?.includes(id)),i=t.id==id?-1:t.ch.indexOf(id);drag.was=i<0?t:null;drag.tail=(t.ch||[]).slice(i+1);Object.assign(drag,{gx:ha.x-g.position.x,gy:ha.y-H,goz:ha.z-g.position.z,gz:ha.z})}
   if(drag.stand){const e=drag.before.tta.find(q=>q.id==drag.id);drag.was=e||{...stand(id),up:false};const[x,z]=e?railAt(e):[g.position.x,g.position.z];Object.assign(drag,{gx:ha.x-x,gy:ha.y-H,goz:ha.z-z,gz:ha.z})}if(ph.lv)Object.assign(drag,{lv:ph.lv,sx:e.clientX,sy:e.clientY,out:false})});
 el.addEventListener('pointermove',e=>{if(drag)move(e);else if(e.pointerType=='mouse'&&!e.buttons){cast_(e);{const q=pickHit();el.style.cursor=q?.lv?'ns-resize':q?'grab':'move'}}});
-el.addEventListener('pointerup',()=>end());el.addEventListener('pointercancel',()=>end(true));
-startTrayDrag={begin:kd=>{if(PARTS[kd].adj||PARTS[kd].grid||!canAdd(S,kd)){addPart(kd);return false}begin(newId(parts(S),kd),0,true);return true},move,end};
+let press=null; // a tap on the other frame itself switches to it
+el.addEventListener('pointerup',e=>{if(!drag&&press&&S.o&&Math.hypot(e.clientX-press[0],e.clientY-press[1])<6){cast_(e);const d=nearness();if(d[2-S.me]==0)goTo(3-S.me)}press=null;end()});el.addEventListener('pointercancel',()=>end(true));
+startTrayDrag={begin:kd=>{if(S.o&&!PARTS[kd].adj&&!PARTS[kd].grid&&!canAdd(S,kd)&&canAdd(turnTo(S),kd))goTo(3-S.me);if(PARTS[kd].adj||PARTS[kd].grid||!canAdd(S,kd)){addPart(kd);return false}begin(newId(parts(S),kd),0,true);return true},move,end};
 
 const ZMIN=.5,ZMAX=8,home=new T.Vector3();let fitD=30,goal=null;
 const C=new OrbitControls(cam,el);C.enablePan=false;C.maxPolarAngle=Math.PI*.53;C.minDistance=4;C.maxDistance=110;C.zoomToCursor=true;C.addEventListener('change',()=>need=true);C.addEventListener('start',()=>{view=null;goal=null});
 const DIR={v3:[-.62,.62,1],vt:[0,1,.0001],vf:[0,.1,1]};
 const RISE={lantern:7.6,uframe:4,screen:2.3,side:1}, riseOf=e=>e.fr?Math.max(...e.fr.a.map(p=>(tipY('a',poles(p))+(endOf(p)&&kind(endOf(p))=='arm'?430:80))*k)):RISE[kind(e.id)], rise=()=>Math.max(FRAMES[S.f].kit?(1100-S.h)*k:0,...S.tta.map(riseOf));
-const span=()=>S.edge.filter(e=>isTable(e.id)).flatMap(e=>rowAt(S,e).flatMap(q=>hull(q,1).map(([x,z])=>[x*k,z*k])));
-const middle=()=>{const P=[...span(),[-endX(S.f)*k,-2.6],[endX(S.f)*k,2.6]],m=i=>(Math.min(...P.map(p=>p[i]))+Math.max(...P.map(p=>p[i])))/2;return[m(0),m(1)]};
-function frameView(v){const h=S.h*k,F=FRAMES[S.f],tv=Math.tan(cam.fov*Math.PI/360),th=tv*cam.aspect,d=new T.Vector3(...DIR[v]).normalize(),up=rise(),[mx,mz]=middle(),t=new T.Vector3(mx,v=='vt'?h:(h+up)*.5,mz);
+// points that must be in view, for both frames together: M for the middle, P with heights
+function outline_(){const M=[],P=[];both(i=>{const h=S.h*k,F=FRAMES[S.f],q=i?poseTwo(first(S),first(S).o,S.L)||lastPose:{x:0,z:0,t:0},w=endX(S.f)*k,put=(L,x,y,z)=>{const c=from({x:q.x*k,z:q.z*k,t:q.t},[x,z,0]);L.push([c.x,y,c.z])};
+  const T_=S.edge.filter(e=>isTable(e.id)).flatMap(e=>rowAt(S,e).flatMap(q=>hull(q,1).map(([x,z])=>[x*k,z*k])));for(const[x,z]of T_){put(M,x,0,z);for(const y of[0,h])put(P,x,y,z)}for(const x of[-w,w])for(const z of[-2.6,2.6])put(M,x,0,z);
+  for(const x of[-1,1])for(const y of F.kit?[0,11]:[0,h])for(const z of[S.edge.some(e=>e.side=='back'&&!isTable(e.id))?-4.6:-2.6,S.edge.some(e=>e.side=='front'&&!isTable(e.id))?4.6:2.6])put(P,x*(w+(S.edge.some(e=>!isTable(e.id)&&e.side==(x>0?'right':'left'))?1.7:0)),y,z);
+  for(const e of S.tta){const[x,z]=railAt(e),w=Math.max(...atOf(e))*k+(kind(e.id)=='lantern'?1.2:.6);for(const q of[-w,w])put(P,x+q,h+riseOf(e),z)}});return{M,P}}
+let lastPose={x:0,z:0,t:0};
+const riseAll=()=>{let r=0;both(()=>r=Math.max(r,S.h*k+rise()));return r};
+function frameView(v){const tv=Math.tan(cam.fov*Math.PI/360),th=tv*cam.aspect,d=new T.Vector3(...DIR[v]).normalize(),{M,P}=outline_(),m=i=>(Math.min(...M.map(p=>p[i]))+Math.max(...M.map(p=>p[i])))/2,t=new T.Vector3(m(0),v=='vt'?S.h*k:riseAll()*.5,m(2));
   { // back off until every corner of the table sits inside the view
    const r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),d).normalize(),u=new T.Vector3().crossVectors(d,r);let D=8;
-   const fit=(x,y,z)=>{const p=new T.Vector3(x,y,z).sub(t),a=p.dot(d);D=Math.max(D,a+Math.abs(p.dot(r))/th*1.12,a+Math.abs(p.dot(u))/tv*1.3)};
-   for(const x of[-1,1])for(const y of F.kit?[0,11]:[0,h])for(const z of[S.edge.some(e=>e.side=='back'&&!isTable(e.id))?-4.6:-2.6,S.edge.some(e=>e.side=='front'&&!isTable(e.id))?4.6:2.6])fit(x*(endX(S.f)*k+(S.edge.some(e=>!isTable(e.id)&&e.side==(x>0?'right':'left'))?1.7:0)),y,z);
-   for(const[x,z]of span())for(const y of[0,h])fit(x,y,z);
-   for(const e of S.tta){const[x,z]=railAt(e),w=Math.max(...atOf(e))*k+(kind(e.id)=='lantern'?1.2:.6);for(const q of[-w,w])fit(x+q,h+riseOf(e),z)}
-   cam.position.copy(t).addScaledVector(d,D);fitD=D;home.copy(t);C.minDistance=D/ZMAX;C.maxDistance=D/ZMIN}
+   for(const q of P){const p=new T.Vector3(...q).sub(t),a=p.dot(d);D=Math.max(D,a+Math.abs(p.dot(r))/th*1.12,a+Math.abs(p.dot(u))/tv*1.3)}
+   cam.position.copy(t).addScaledVector(d,D);fitD=D;home.copy(t);C.minDistance=D/ZMAX;C.maxDistance=D/ZMIN;const far=Math.max(200,D/ZMIN+80);if(cam.far!=far){cam.far=far;cam.updateProjectionMatrix()}}
   C.target.copy(t);C.update();view=v;goal=null;need=true}
 // ---------- zoom: 1 is the whole table in view ----------
 const zoomNow=()=>fitD/cam.position.distanceTo(C.target);
@@ -1188,19 +1264,23 @@ let zWas=0;const zShow=()=>{const z=zoomNow();if(Math.abs(z-zWas)<.002)return;zW
 for(const v in DIR)$(v).onclick=()=>frameView(v);
 new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();if(view)frameView(view);need=true}).observe(stage);
 
-const shape=()=>S.h+S.f+[...new Set(S.edge.filter(e=>!isTable(e.id)).map(e=>e.side))].sort()+rise()+JSON.stringify(span().map(p=>p.map(v=>Math.round(v))));let last=shape();
-sync=()=>{buildFrame(S.f);showShelves();const live=new Set(parts(S));for(const id of live)groupOf(id);
-  for(const[id,g]of ids){const on=live.has(id);if(id==drag?.id)continue;if(on&&!g.visible)g.userData.row=null;g.visible=on}
-  for(const e of S.tta){if(e.fr){poseAll(e);continue}pose(groupOf(e.id),e);if(e.un)pose(groupOf(e.un.id),{r:e.un.r});for(const o of e.on)pose(groupOf(o.id),o)}
-  for(const f of gas){f.visible=S.gas;f.position.z=f.parent.userData.id?(FRAMES[S.f].d-508)/2*k:0}
-  if(!drag&&shape()!=last){const t=last.slice(0,3)!=shape().slice(0,3);last=shape();if(view)frameView(view);else if(t){C.target.y=(S.h*k+rise())*.5;C.update()}}need=true};
+const shape=()=>{const a=first(S);return a.h+JSON.stringify([a.f,a.o?.f,a.o?.h,outline_().P.map(p=>p.map(v=>Math.round(v)))])};let last=shape();
+sync=()=>{const live=new Set(every(S));if(drag)live.add(drag.id);
+  both(()=>{buildFrame(S.f);showShelves();const own=new Set(parts(S));
+   for(const id of own){const g=groupOf(id);if(g.parent!==top&&g!==drag?.g){top.add(g);g.userData.row=null}}
+   for(const e of S.tta){if(e.fr){poseAll(e);continue}pose(groupOf(e.id),e);if(e.un)pose(groupOf(e.un.id),{r:e.un.r});for(const o of e.on)pose(groupOf(o.id),o)}
+   for(const f of gas){f.visible=S.gas;const id=f.parent.userData.id;if(!id)f.position.z=0;else if(own.has(id))f.position.z=(FRAMES[S.f].d-508)/2*k}});
+  for(const[id,g]of ids){if(id==drag?.id)continue;const on=live.has(id);if(on&&!g.visible)g.userData.row=null;g.visible=on}
+  if(!drag&&shape()!=last){const t=last.slice(0,3)!=shape().slice(0,3);last=shape();if(view)frameView(view);else if(t){C.target.y=riseAll()*.5;C.update()}}need=true};
 sync();
 const still=matchMedia('(prefers-reduced-motion:reduce)');
 function tick(){const e=still.matches?1:.2,to=(a,b)=>{const d=b-a;if(Math.abs(d)<.001)return b;need=true;return a+d*e};
   if(goal){const z=zoomNow(),q=Math.log(goal/z);zoomTo(Math.abs(q)<.01||still.matches?goal:z*Math.exp(q*.22));if(Math.abs(q)<.01||still.matches)goal=null}
-  H=to(H,S.h*k);lift=to(lift,S.lids?1:0);
-  const hg=S.hang&&ids.get(S.hang.id), Z=new T.Vector3(), place=(g,r,x,y,base,z=0,turn=0)=>{g.rotation.y=turn;const l=g.userData.l;if(g.userData.row===null)l.set(x,y+(r=='hang'?-.5:.6),z);else if(g.userData.row!=r)l.copy(g.position).sub(base);g.userData.row=r;l.set(to(l.x,x),to(l.y,y),to(l.z,z));g.position.copy(base).add(l)};
+  lift=to(lift,S.lids?1:0);
+  if(S.o){const a=first(S),q=poseTwo(a,a.o,a.L)||lastPose,r=rootOf(1),p=r.position;lastPose=q;if(!r.userData.on){r.userData.on=1;p.set(q.x*k,0,q.z*k);need=true}p.x=to(p.x,q.x*k);p.z=to(p.z,q.z*k);if(r.rotation.y!=q.t){r.rotation.y=q.t;need=true}}else rootOf(1).userData.on=0;
   if(drag?.g.visible)drag.g.position.y=to(drag.g.position.y,drag.y);
+  both(()=>{H=to(H,S.h*k);
+  const hg=S.hang&&ids.get(S.hang.id), Z=new T.Vector3(), place=(g,r,x,y,base,z=0,turn=0)=>{g.rotation.y=turn;const l=g.userData.l;if(g.userData.row===null)l.set(x,y+(r=='hang'?-.5:.6),z);else if(g.userData.row!=r)l.copy(g.position).sub(base);g.userData.row=r;l.set(to(l.x,x),to(l.y,y),to(l.z,z));g.position.copy(base).add(l)};
   if(hg&&hg!==drag?.g)place(hg,'hang',hangX(S)*k,0,Z);
   if(hg?.userData.lv)for(const v of['up','low']){const L=hg.userData.lv[v],q=L.position,on=!!S.hang[v];if(L.visible!=on){L.visible=on;q.y=rowY(v);need=true}q.y=to(q.y,rowY(v))}
   for(const r of rowsOf(S)){const o=row(S,r),pos=layout(o);for(const id of o){const g=ids.get(id);if(g&&PARTS[kind(id)].tall&&kind(id).startsWith('li'))g.traverse(o=>{if(o.name=='li-leg')o.scale.y=S.h<340?.83:1});if(g&&g!==drag?.g)place(g,r,pos[id]*k*(r=='top'?FRAMES[S.f].wide||1:1),rowY(r),r=='top'?Z:hg.position)}}
@@ -1218,10 +1298,14 @@ function tick(){const e=still.matches?1:.2,to=(a,b)=>{const d=b-a;if(Math.abs(d)
    if(e.un){const q=ids.get(e.un.id);if(q&&q!==drag?.g){const b=d?[g.position.x,g.position.z]:[x,z];q.rotation.y=t;if(d){q.position.set(b[0],g.position.y,b[1]);q.userData.row=null}else place(q,'un'+e.id,b[0],0,Z,b[1],t)}}
    e.g.forEach((i,n)=>i&&sub(i,0,CTOP+GROOVE[n],t+Math.PI/2));for(const o of e.on)sub(o.id,PARTS[kind(e.id)].at[o.s],CTOP+GROOVE[o.g],t)}
   for(const[m,t]of Object.entries(S.cov)){const g=ids.get(t),b=ids.get(m);if(g&&b&&g!==drag?.g)place(g,'on'+m,0,LIFT,b.position)}
-  if(need){need=false;top.position.y=H;for(const l of legs){l.scale.y=H-.51;l.position.y=(H-.51)/2+.27}
+  });
+  if(need){need=false;both(()=>{top.position.y=H;for(const l of legs){l.scale.y=H-.51;l.position.y=(H-.51)/2+.27}});
    for(const l of lids){l.position.set(0,lift*1.15,-lift*.55);l.rotation.x=lift*.5;l.userData.shade.visible=lift<.03}
    R.render(scene,cam);zShow()}
   requestAnimationFrame(tick)}
+// a blue outline shows for a moment which frame the menu now works on
+let ring=null,ringT=0;flashFrame=()=>{if(ring){ring.parent?.remove(ring);ring.geometry.dispose()}if(!S.o)return;const w=endX(S.f)*k+.45,d=FRAMES[S.f].d/2*k+.45,s=new T.Shape([[-w,-d],[w,-d],[w,d],[-w,d]].map(p=>new T.Vector2(...p))),i=.14;s.holes.push(new T.Path([[-w+i,-d+i],[-w+i,d-i],[w-i,d-i],[w-i,-d+i]].map(p=>new T.Vector2(...p))));
+ ring=new T.Mesh(new T.ShapeGeometry(s),spot.material.clone());ring.material.opacity=.95;ring.material.side=T.DoubleSide;ring.rotation.x=-Math.PI/2;ring.position.y=.06;top.add(ring);need=true;clearTimeout(ringT);ringT=setTimeout(()=>{ring.visible=false;need=true},1400)};
 view='v3';tick();
 }
 

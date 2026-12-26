@@ -8,7 +8,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1a1c1e">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="style.css?41bf97b6">
+<link rel="stylesheet" href="style.css?6fcbda9c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 </head><body>
 <main><div id="stage"><p id="msg">Loading the 3D view</p>
@@ -20,9 +20,10 @@
 <aside>
 <header><h1>IGT builder</h1></header>
 <div id="find"><label for="q">Search parts</label><input id="q" type="search" placeholder="Search parts" autocomplete="off"></div>
+<div id="which" role="group" aria-label="Frame to work on" hidden><button id="w1" data-i="1"></button><button id="w2" data-i="2"></button></div>
 <div id="menu">
 <p id="none" hidden>No parts match. Try a shorter word, like tray or bamboo.</p>
-<details id="c-frame" open><summary>Frame<small id="framenow"></small></summary><div class="in"><div id="frames"></div><button id="fillwood" class="put" hidden>Fill the open space with its wood inserts</button><div id="shelves" hidden><p class="lead">Steel shelves, up to two. Tap a height to put one there or take it off.</p><div id="sh" role="group" aria-label="Steel shelf heights"></div></div></div></details>
+<details id="c-frame" open><summary>Frame<small id="framenow"></small></summary><div class="in"><div id="frames"></div><button id="fillwood" class="put" hidden>Fill the open space with its wood inserts</button><button id="add2" class="put">Add a second frame</button><div id="join" hidden></div><div id="shelves" hidden><p class="lead">Steel shelves, up to two. Tap a height to put one there or take it off.</p><div id="sh" role="group" aria-label="Steel shelf heights"></div></div></div></details>
 <details id="c-legs" open><summary>Legs<small id="legsnow"></small></summary><div class="in"><div id="legs"></div></div></details>
 <details id="c-stoves" open><summary>Stoves</summary><div class="in tiles"></div></details>
 <details id="c-surfaces"><summary>Surfaces</summary><div class="in tiles"></div></details>
@@ -39,4 +40,4 @@
 <div id="linkbox" hidden><label for="link">Copy this link</label><input id="link" readonly></div></div>
 </aside>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
-<script type="module" src="builder.js?e22bbcb7"></script></body></html>
+<script type="module" src="builder.js?52f359a4"></script></body></html>
