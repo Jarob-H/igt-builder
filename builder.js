@@ -370,11 +370,12 @@ function frSockets(s,id){const kd=kind(id),P=PARTS[kd],out=[];if(FRAMES[s.f].sol
       if(ok||kd!='brkt'||endOf(f[w][0])||s.tta.some(m=>m.fr&&m.id!=e.id&&m.fr.c.length<2&&m.side==e.side))continue;
       for(const d of[1,-1]){const m=stand(nid('clamp'),{side:e.side,p:e.p+d*325});m.fr[w]=[f[w][0].map(()=>nid('pole'))];const g=frPair(e,m);g._o=e._o||[e.id];if(span(g,true))break}}}
   return out}
+// a piece on a clamp of its own; a bracket needs two
+function clampFor(s,id){const u=[...every(s),id],a=stand(newId(u,'clamp')),b=stand(newId([...u,a.id],'clamp'),{p:325});if(kind(id)!='brkt')return setPost(a,'a',0,[id]);const{_o,...e}=frPair(a,b);return withFr(e,{ja:id})}
 function frAdd(s,kd,id){const c=frSockets(s,id),mine=q=>ttaIds(q[0]).includes(sel)||(q[0]._o||[]).includes(sel),n=q=>q[0].fr[q[3].w][q[3].i];
   // the stand being worked on first, then the upper side, then a stack that already has a shaft
   c.sort((a,b)=>mine(b)-mine(a)||(a[3].w<b[3].w?-1:a[3].w>b[3].w?1:0)||(kd=='pole'?0:poles(n(b))-poles(n(a))));if(c.length&&(mine(c[0])||kd!='side'))return swap(s,c[0][0]);
-  const used_=[...every(s),id],nid=k=>{const i=newId(used_,k);used_.push(i);return i},a=stand(nid('clamp'));let e=setPost(a,'a',0,kd=='brkt'?[]:[id]);
-  if(kd=='brkt'){const m=stand(nid('clamp'),{p:325});e=frPair({...a,p:0},m);delete e._o;e=withFr(e,{ja:id})}
+  const e=clampFor(s,id);
   for(const side of['back','front']){let z=null;for(const p of[0,-150,150,-300,300,-460,460]){const q=seat(s,e,side,p);if(q){z??=q;if(!nearStove({...s,tta:[q]})){z=q;break}}}if(z)return{...s,tta:[...s.tta,kd=='arm'?frAim(s,z,[true]):z]}}return null}
 const frOk=e=>{const f=e.fr,R=r=>Number.isInteger(r)&&r>=0&&r<8,n=f?.c?.length,two=o=>Array.isArray(o)&&o.length==n;return(n==1||n==2)&&f.c.every(i=>kind(i)=='clamp')&&e.id==f.c[0]&&[f.a,f.b,f.ra,f.rb].every(two)&&[...f.ra,...f.rb].every(R)
   &&[...f.a,...f.b].every(p=>Array.isArray(p)&&p.every((i,j)=>kind(i)=='pole'||(j==p.length-1&&['arm','side'].includes(kind(i)))))&&[f.ja,f.jb].every(j=>j===null||kind(j)=='brkt')
@@ -1206,6 +1207,9 @@ function move(e){const on=inside_(e);if(on)cast_(e);if(on&&canCross()){const d=n
   if(drag.edge)return moveEdge(e);
   if(kind(drag.id)=='side'){aim_(e);if(moveClip()){drag.y0=1;return}}if(drag.stand)return moveStand(e);if(kind(drag.id)=='bin')return moveBin();
   if(PARTS[kind(drag.id)].clip||PARTS[kind(drag.id)].plug||PARTS[kind(drag.id)].half_){aim_(e);if(moveClip())return;
+    // over a bare stretch of rail, a loose piece brings the clamp it needs
+    if(PARTS[kind(drag.id)].plug){const q=level(H),D=F.d/2*k;if(q&&Math.abs(q.x)<F.w/2*k+1&&Math.abs(Math.abs(q.z)-D)<1.3){let n=seat(drag.base,clampFor(drag.base,drag.id),q.z>=0?'front':'back',q.x/k);
+      if(n){if(kind(drag.id)=='arm')n=frAim(drag.base,n,[true]);show({...drag.base,tta:[...drag.base.tta,n]});const[a,b]=onStand(n,0);drag.out=false;g.position.x=a;g.position.z=b;g.rotation.y=TURN[n.side];drag.y=frLay(n).find(q=>q.id==drag.id).y*k;poseAll(n);return}}}
     if(PARTS[kind(drag.id)].clip||PARTS[kind(drag.id)].plug){show(drag.base);drag.out=true;const p=level(H);if(p&&p.distanceTo(cam.position)<60){g.position.x=p.x;g.position.z=p.z}drag.y=1;return say(drag.spots.length?drag.fresh?PARTS[kind(drag.id)].plug?'Bring it to a clamp, or to the end of a shaft.':'Drop it on a shaft.':'Let go to remove this part':ttaWhy(drag.base,kind(drag.id)))}}
   g.rotation.y=0;
   if(kind(drag.id)=='box'){const q=level(H),h=q&&drag.base.edge.find(e=>{if(kind(e.id)!='hanger'||e.box)return false;const[x,z]=boxAt(e),w=e.side=='front'||e.side=='back';return Math.abs(q.x-x)<(w?1.7:.8)&&Math.abs(q.z-z)<(w?.8:1.7)});
@@ -1231,7 +1235,7 @@ el.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;cast_(e);
 el.addEventListener('pointermove',e=>{if(drag)move(e);else if(e.pointerType=='mouse'&&!e.buttons){cast_(e);{const q=pickHit();el.style.cursor=q?.lv?'ns-resize':q?'grab':'move'}}});
 let press=null; // a tap on the other frame itself switches to it
 el.addEventListener('pointerup',e=>{if(!drag&&press&&S.o&&Math.hypot(e.clientX-press[0],e.clientY-press[1])<6){cast_(e);const d=nearness();if(d[2-S.me]==0)goTo(3-S.me)}press=null;end()});el.addEventListener('pointercancel',()=>end(true));
-startTrayDrag={begin:kd=>{if(S.o&&!PARTS[kd].adj&&!PARTS[kd].grid&&!canAdd(S,kd)&&canAdd(turnTo(S),kd))goTo(3-S.me);if(PARTS[kd].adj||PARTS[kd].grid||!canAdd(S,kd)){addPart(kd);return false}begin(newId(parts(S),kd),0,true);return true},move,end};
+startTrayDrag={begin:kd=>{if(S.o&&!PARTS[kd].adj&&!PARTS[kd].grid&&!canAdd(S,kd)&&canAdd(turnTo(S),kd))goTo(3-S.me);if(PARTS[kd].adj||PARTS[kd].grid||!canAdd(S,kd)){addPart(kd);return false}begin(newId(every(S),kd),0,true);return true},move,end};
 
 const ZMIN=.5,ZMAX=8,home=new T.Vector3();let fitD=30,goal=null;
 const C=new OrbitControls(cam,el);C.enablePan=false;C.maxPolarAngle=Math.PI*.53;C.minDistance=4;C.maxDistance=110;C.zoomToCursor=true;C.addEventListener('change',()=>need=true);C.addEventListener('start',()=>{view=null;goal=null});
